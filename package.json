@@ -6,11 +6,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "sync": "node scripts/sync-drive.mjs",
     "import": "node scripts/import-docx.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.19",
     "astro": "^7.4.4",
+    "google-auth-library": "^11.3.2",
     "mammoth": "^1.13.0",
     "turndown": "^7.2.4",
     "turndown-plugin-gfm": "^1.0.2"

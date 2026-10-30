@@ -2,11 +2,17 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    # Her gün 07:00 ve 13:00 (Türkiye saati) — UTC 04:00 / 10:00
+    - cron: '0 4,10 * * *'
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,6 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - name: Drive'dan raporları çek
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          DRIVE_FOLDER_IDS: ${{ vars.DRIVE_FOLDER_IDS }}
+        run: npm run sync
+      - name: docx → Markdown
+        run: npm run import
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
@@ -27,4 +40,3 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
-
