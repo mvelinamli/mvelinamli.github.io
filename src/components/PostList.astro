@@ -1,14 +1,32 @@
 ---
-const { posts } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const fmt = (d: Date) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+import { url, fmtDate, readingMinutes, typeLabel, groupByMonth, type Post } from '../lib/posts';
+interface Props { posts: Post[]; active: 'all' | 'gunluk' | 'haftalik'; }
+const { posts, active } = Astro.props;
+const groups = groupByMonth(posts);
+const tabs = [
+  { k: 'all', t: 'Tümü', h: '/arsiv/' },
+  { k: 'gunluk', t: 'Günlük', h: '/gunluk/' },
+  { k: 'haftalik', t: 'Haftalık', h: '/haftalik/' },
+];
 ---
-{posts.length === 0 && <p class="meta">Henüz rapor yok.</p>}
-{posts.map((p) => (
-  <a class="card" href={`${base}/yazilar/${p.id}/`}>
-    <span class="meta"><span class="badge">{p.data.type === 'gunluk' ? 'Günlük' : 'Haftalık'}</span>{fmt(p.data.date)}</span>
-    <h3>{p.data.title}</h3>
-    {p.data.description && <p>{p.data.description}…</p>}
-  </a>
-))}
+<nav class="filters glass" style="display:inline-flex;padding:0.3rem;border-radius:999px">
+  {tabs.map((x) => <a href={url(x.h)} class={active === x.k ? 'on' : ''}>{x.t}</a>)}
+</nav>
 
+{posts.length === 0 && <div class="glass empty">Henüz rapor yok.</div>}
+
+{groups.map(([month, items]) => (
+  <section>
+    <h2 class="month">{month}</h2>
+    {items.map((p) => (
+      <a class="row glass" href={url(`/yazilar/${p.id}/`)}>
+        <div class="meta">{fmtDate(p.data.date)}<br />{readingMinutes(p)} dk okuma</div>
+        <div>
+          <span class={`badge ${p.data.type}`}>{typeLabel(p.data.type)}</span>
+          <h3>{p.data.title}</h3>
+          {p.data.description && <p>{p.data.description}…</p>}
+        </div>
+      </a>
+    ))}
+  </section>
+))}

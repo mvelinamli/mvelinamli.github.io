@@ -1,12 +1,49 @@
 ---
 import Base from '../layouts/Base.astro';
-import PostList from '../components/PostList.astro';
-import { getCollection } from 'astro:content';
-const posts = (await getCollection('posts')).sort((a, b) => +b.data.date - +a.data.date);
+import PostCard from '../components/PostCard.astro';
+import { getPosts, url } from '../lib/posts';
+const posts = await getPosts();
+const weekly = posts.filter((p) => p.data.type === 'haftalik');
+const daily = posts.filter((p) => p.data.type === 'gunluk');
+const featured = weekly[0];
+const latestDaily = daily.slice(0, 3);
+const latest = posts[0];
 ---
 <Base>
-  <h1>Mühendislik & Girişimcilik İstihbaratı</h1>
-  <p class="meta">Bilgisayar mühendisliği ve girişimcilik dünyasından günlük ve haftalık raporlar.</p>
-  <PostList posts={posts} />
-</Base>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Mühendislik &amp; Girişimcilik İstihbaratı</h1>
+      <p>Her gün ve her hafta, yapay zekâ ile derlenmiş bilgisayar mühendisliği ve girişimcilik özetleri.</p>
+      <div class="actions">
+        {latest && <a class="btn primary" href={url(`/yazilar/${latest.id}/`)}>Son raporu oku</a>}
+        <a class="btn" href={url('/rss.xml')}>RSS</a>
+      </div>
+    </section>
 
+    {posts.length === 0 && <div class="glass empty">Henüz rapor yok. <code>inbox/</code> klasörüne .docx ekleyip <code>npm run import</code> çalıştır.</div>}
+
+    {featured && (
+      <div class="bento">
+        <PostCard post={featured} variant="featured" />
+        <div class="card side glass">
+          <span class="meta">Hakkında</span>
+          <h3>Rapor akışı</h3>
+          <p>{daily.length} günlük ve {weekly.length} haftalık rapor. Okuma süresi, içindekiler ve RSS ile takip et.</p>
+          <p><a href={url('/arsiv/')}>Tüm arşiv →</a></p>
+        </div>
+      </div>
+    )}
+
+    {latestDaily.length > 0 && (
+      <>
+        <div class="section-title">
+          <h2>Son Günlük Raporlar</h2>
+          <a href={url('/gunluk/')}>Tümünü gör →</a>
+        </div>
+        <div class="bento">
+          {latestDaily.map((p) => <PostCard post={p} variant="daily" />)}
+        </div>
+      </>
+    )}
+  </main>
+</Base>

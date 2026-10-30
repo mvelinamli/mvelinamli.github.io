@@ -1,19 +1,79 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { getCollection, render } from 'astro:content';
+import PostCard from '../../components/PostCard.astro';
+import { getPosts, url, fmtDate, readingMinutes, typeLabel } from '../../lib/posts';
+import { render } from 'astro:content';
+
 export async function getStaticPaths() {
-  const posts = await getCollection('posts');
-  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { id: post.id },
+    props: {
+      post,
+      newer: posts[i - 1],
+      older: posts[i + 1],
+      related: posts.filter((p) => p.id !== post.id && p.data.type === post.data.type).slice(0, 3),
+    },
+  }));
 }
-const { post } = Astro.props;
-const { Content } = await render(post);
-const date = post.data.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+const { post, newer, older, related } = Astro.props;
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
 <Base title={post.data.title} description={post.data.description}>
-  <article>
-    <p class="meta"><span class="badge">{post.data.type === 'gunluk' ? 'Günlük' : 'Haftalık'}</span>{date}</p>
-    <h1>{post.data.title}</h1>
-    <Content />
-  </article>
-</Base>
+  <div class="progress" id="progress"></div>
+  <main class="wrap">
+    <header class="post-head">
+      <span class="meta"><span class={`badge ${post.data.type}`}>{typeLabel(post.data.type)}</span> {fmtDate(post.data.date)} · {readingMinutes(post)} dk okuma</span>
+      <h1>{post.data.title}</h1>
+    </header>
 
+    <div class="post-layout">
+      <article class="article glass"><Content /></article>
+      <aside class="sidebar">
+        {toc.length > 0 && (
+          <div class="glass">
+            <h4>İçindekiler</h4>
+            <ul class="toc">
+              {toc.map((h) => <li class={h.depth === 3 ? 'l3' : ''}><a href={`#${h.slug}`}>{h.text}</a></li>)}
+            </ul>
+          </div>
+        )}
+        <div class="glass">
+          <h4>Paylaş</h4>
+          <div class="share">
+            <a id="share-x" href="#" target="_blank" rel="noopener">X</a>
+            <a id="share-li" href="#" target="_blank" rel="noopener">LinkedIn</a>
+            <button id="copy" type="button">Kopyala</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <nav class="pager">
+      {older ? <a class="glass" href={url(`/yazilar/${older.id}/`)}><small>← Önceki</small>{older.data.title}</a> : <span></span>}
+      {newer ? <a class="glass next" href={url(`/yazilar/${newer.id}/`)}><small>Sonraki →</small>{newer.data.title}</a> : <span></span>}
+    </nav>
+
+    {related.length > 0 && (
+      <>
+        <div class="section-title"><h2>İlgili raporlar</h2></div>
+        <div class="bento">{related.map((p) => <PostCard post={p} variant="daily" />)}</div>
+      </>
+    )}
+  </main>
+
+  <script is:inline>
+    const bar = document.getElementById('progress');
+    const upd = () => {
+      const h = document.documentElement;
+      bar.style.width = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100 + '%';
+    };
+    addEventListener('scroll', upd, { passive: true }); upd();
+    const u = encodeURIComponent(location.href), t = encodeURIComponent(document.title);
+    document.getElementById('share-x').href = `https://twitter.com/intent/tweet?url=${u}&text=${t}`;
+    document.getElementById('share-li').href = `https://www.linkedin.com/sharing/share-offsite/?url=${u}`;
+    const c = document.getElementById('copy');
+    c.onclick = async () => { await navigator.clipboard.writeText(location.href); c.textContent = 'Kopyalandı ✓'; setTimeout(() => (c.textContent = 'Kopyala'), 1500); };
+  </script>
+</Base>

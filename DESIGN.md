@@ -23,3 +23,4 @@ Referans ekran: "İstihbarat — Ana Sayfa (Liquid Glass: macOS Tahoe / iOS 26)"
 ## Düzen
 - Yüzen hap biçimli cam navigasyon, bento ızgara kartlar, cam alt bilgi kapsülü.
 - Açık/koyu tema; koyu modda cam siyah %30-45, kenar beyaz %15-25.
+

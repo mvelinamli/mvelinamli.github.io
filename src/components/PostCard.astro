@@ -1,0 +1,11 @@
+---
+import { url, fmtDate, readingMinutes, typeLabel, type Post } from '../lib/posts';
+interface Props { post: Post; variant?: 'featured' | 'daily' | 'plain'; }
+const { post, variant = 'plain' } = Astro.props;
+const cls = variant === 'plain' ? 'card glass' : `card glass ${variant}`;
+---
+<a class={cls} href={url(`/yazilar/${post.id}/`)}>
+  <span class="meta"><span class={`badge ${post.data.type}`}>{typeLabel(post.data.type)}</span> {fmtDate(post.data.date)} · {readingMinutes(post)} dk</span>
+  <h3>{post.data.title}</h3>
+  {post.data.description && <p>{post.data.description}…</p>}
+</a>

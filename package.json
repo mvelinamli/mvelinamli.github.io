@@ -9,6 +9,7 @@
     "import": "node scripts/import-docx.mjs"
   },
   "dependencies": {
+    "@astrojs/rss": "^4.0.19",
     "astro": "^7.4.4",
     "mammoth": "^1.13.0",
     "turndown": "^7.2.4",
