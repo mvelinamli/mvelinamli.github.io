@@ -1,0 +1,17 @@
+{
+  "name": "istihbarat-blog",
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "import": "node scripts/import-docx.mjs"
+  },
+  "dependencies": {
+    "astro": "^7.4.4",
+    "mammoth": "^1.13.0",
+    "turndown": "^7.2.4",
+    "turndown-plugin-gfm": "^1.0.2"
+  }
+}

@@ -1,0 +1,11 @@
+---
+import Base from '../layouts/Base.astro';
+import PostList from '../components/PostList.astro';
+import { getCollection } from 'astro:content';
+const posts = (await getCollection('posts', (p) => p.data.type === 'haftalik')).sort((a, b) => +b.data.date - +a.data.date);
+---
+<Base title="Haftalık Raporlar">
+  <h1>Haftalık Raporlar</h1>
+  <PostList posts={posts} />
+</Base>
+
