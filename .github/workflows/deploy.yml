@@ -23,6 +23,7 @@ jobs:
       - run: npm ci
       - name: Drive'dan raporları çek
         env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           DRIVE_FOLDER_IDS: ${{ vars.DRIVE_FOLDER_IDS }}
         run: npm run sync

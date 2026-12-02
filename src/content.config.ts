@@ -8,6 +8,7 @@ const posts = defineCollection({
     date: z.coerce.date(),
     type: z.enum(['gunluk', 'haftalik']),
     description: z.string().optional(),
+    hasPrivateSection: z.boolean().optional(),
   }),
 });
 

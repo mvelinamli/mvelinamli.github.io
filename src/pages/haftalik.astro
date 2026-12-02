@@ -4,9 +4,12 @@ import PostList from '../components/PostList.astro';
 import { getPosts } from '../lib/posts';
 const posts = (await getPosts()).filter((p) => p.data.type === 'haftalik');
 ---
-<Base title="Haftalık Raporlar">
-  <main class="wrap narrow">
-    <h1 class="page-title">Haftalık Raporlar</h1>
+<Base title="Haftalık Sentezler — BM & Girişimcilik İstihbaratı">
+  <main id="main-content" class="wrap">
+    <header class="page-head">
+      <h1>Haftalık Sentezler</h1>
+      <p>Haftalık derinlemesine teknik analizler, eğilimler ve ekosistem değerlendirmeleri.</p>
+    </header>
     <PostList posts={posts} active="haftalik" />
   </main>
 </Base>

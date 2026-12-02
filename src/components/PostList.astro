@@ -1,6 +1,11 @@
 ---
 import { url, fmtDate, readingMinutes, typeLabel, groupByMonth, type Post } from '../lib/posts';
-interface Props { posts: Post[]; active: 'all' | 'gunluk' | 'haftalik'; }
+
+interface Props {
+  posts: Post[];
+  active: 'all' | 'gunluk' | 'haftalik';
+}
+
 const { posts, active } = Astro.props;
 const groups = groupByMonth(posts);
 const tabs = [
@@ -9,24 +14,70 @@ const tabs = [
   { k: 'haftalik', t: 'Haftalık', h: '/haftalik/' },
 ];
 ---
-<nav class="filters glass" style="display:inline-flex;padding:0.3rem;border-radius:999px">
-  {tabs.map((x) => <a href={url(x.h)} class={active === x.k ? 'on' : ''}>{x.t}</a>)}
-</nav>
-
-{posts.length === 0 && <div class="glass empty">Henüz rapor yok.</div>}
-
-{groups.map(([month, items]) => (
-  <section>
-    <h2 class="month">{month}</h2>
-    {items.map((p) => (
-      <a class="row glass" href={url(`/yazilar/${p.id}/`)}>
-        <div class="meta">{fmtDate(p.data.date)}<br />{readingMinutes(p)} dk okuma</div>
-        <div>
-          <span class={`badge ${p.data.type}`}>{typeLabel(p.data.type)}</span>
-          <h3>{p.data.title}</h3>
-          {p.data.description && <p>{p.data.description}…</p>}
-        </div>
+<div class="arch-controls">
+  <input
+    class="arch-search"
+    id="archive-search"
+    type="search"
+    placeholder="Başlık, tarih veya özet ara..."
+    aria-label="Raporlarda ara"
+  />
+  <nav class="arch-tabs" aria-label="Rapor türü filtresi">
+    {tabs.map((x) => (
+      <a href={url(x.h)} class={active === x.k ? 'on' : ''} aria-current={active === x.k ? 'page' : undefined}>
+        {x.t}
       </a>
     ))}
-  </section>
-))}
+  </nav>
+  <span class="arch-count" id="archive-count">{posts.length} rapor</span>
+</div>
+
+{posts.length === 0 ? (
+  <div class="panel"><p>Henüz rapor yok.</p></div>
+) : (
+  <div id="archive-groups">
+    {groups.map(([month, items]) => (
+      <section class="arch-group">
+        <h2 class="arch-month">{month} ({items.length})</h2>
+        <div class="index-box">
+          {items.map((p) => {
+            const iso = p.data.date.toISOString().slice(0, 10);
+            const searchText = `${p.data.title} ${iso} ${p.data.description ?? ''}`.toLowerCase();
+            return (
+              <a class="arch-row" href={url(`/yazilar/${p.id}/`)} data-search={searchText}>
+                <span class="arch-date">{fmtDate(p.data.date)}</span>
+                <span class={`arch-type ${p.data.type}`}>{typeLabel(p.data.type)}</span>
+                <span class="arch-title">{p.data.title}</span>
+                <span class="arch-mins">{readingMinutes(p)} dk</span>
+                {p.data.description && <span class="arch-desc">{p.data.description}</span>}
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    ))}
+  </div>
+)}
+
+<script is:inline>
+  const input = document.getElementById('archive-search');
+  const countEl = document.getElementById('archive-count');
+  const groups = Array.from(document.querySelectorAll('.arch-group'));
+  if (input) {
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      let visible = 0;
+      groups.forEach((g) => {
+        const rows = Array.from(g.querySelectorAll('.arch-row'));
+        let groupVis = 0;
+        rows.forEach((r) => {
+          const match = !q || (r.dataset.search || '').includes(q);
+          r.style.display = match ? '' : 'none';
+          if (match) { groupVis++; visible++; }
+        });
+        g.style.display = groupVis > 0 ? '' : 'none';
+      });
+      if (countEl) countEl.textContent = visible + ' rapor';
+    });
+  }
+</script>

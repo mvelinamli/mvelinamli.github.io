@@ -1,39 +1,51 @@
-// Google Drive klasör(ler)indeki raporları inbox/ klasörüne indirir (.docx).
-//  - Yerel .docx dosyaları ve Google Docs belgeleri (docx olarak dışa aktarılır) desteklenir.
+// Google Drive klasör(ler)indeki raporları inbox/ klasörüne indirir (.md, .docx ve .pdf).
+//  - Yerel .md/.markdown, .docx, .pdf dosyaları ve Google Docs belgeleri (docx olarak dışa aktarılır) desteklenir.
 //  - Alt klasörler taranır; klasör adı "haftalık/weekly" veya "günlük/daily" içeriyorsa
 //    rapor türü dosya adına önek olarak eklenir (içe aktarma betiği türü dosya adından anlar).
 //  - Dosya adında tarih yoksa, Drive'daki oluşturulma tarihi dosya zamanı olarak ayarlanır.
 //
 // Ortam değişkenleri:
-//   GOOGLE_SERVICE_ACCOUNT_JSON  Servis hesabı anahtarı (JSON metni)
-//   DRIVE_FOLDER_IDS             Virgülle ayrılmış klasör ID'leri (servis hesabıyla paylaşılmış olmalı)
+//   GOOGLE_API_KEY               Google Cloud API anahtarı (klasör "bağlantısı olan herkes"e açıksa)
+//   GOOGLE_SERVICE_ACCOUNT_JSON  Servis hesabı anahtarı (JSON metni, alternatif)
+//   DRIVE_FOLDER_IDS             Virgülle ayrılmış klasör ID'leri
 import fs from 'node:fs';
 import path from 'node:path';
 import { GoogleAuth } from 'google-auth-library';
 
+const apiKey = process.env.GOOGLE_API_KEY?.trim();
 const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
 const folderIds = (process.env.DRIVE_FOLDER_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-if (!raw || !folderIds.length) {
-  console.log('GOOGLE_SERVICE_ACCOUNT_JSON veya DRIVE_FOLDER_IDS tanımlı değil, Drive eşitlemesi atlandı.');
+if ((!apiKey && !raw) || !folderIds.length) {
+  console.log('GOOGLE_API_KEY / GOOGLE_SERVICE_ACCOUNT_JSON veya DRIVE_FOLDER_IDS tanımlı değil, Drive eşitlemesi atlandı.');
   process.exit(0);
 }
 
-const auth = new GoogleAuth({
-  credentials: JSON.parse(raw),
-  scopes: ['https://www.googleapis.com/auth/drive.readonly'],
-});
-const client = await auth.getClient();
+let client = null;
+if (raw) {
+  const auth = new GoogleAuth({
+    credentials: JSON.parse(raw),
+    scopes: ['https://www.googleapis.com/auth/drive.readonly'],
+  });
+  client = await auth.getClient();
+}
 const API = 'https://www.googleapis.com/drive/v3';
 
 const GDOC = 'application/vnd.google-apps.document';
 const GFOLDER = 'application/vnd.google-apps.folder';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PDF = 'application/pdf';
 
 const api = async (p, params = {}, binary = false) => {
-  const qs = new URLSearchParams(params).toString();
-  const res = await client.request({ url: `${API}${p}?${qs}`, responseType: binary ? 'arraybuffer' : 'json' });
-  return res.data;
+  const qs = new URLSearchParams(client ? params : { ...params, key: apiKey }).toString();
+  const url = `${API}${p}?${qs}`;
+  if (client) {
+    const res = await client.request({ url, responseType: binary ? 'arraybuffer' : 'json' });
+    return res.data;
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Drive API hatası (${res.status}): ${await res.text()}`);
+  return binary ? res.arrayBuffer() : res.json();
 };
 
 const typePrefix = (name) => {
@@ -72,13 +84,20 @@ async function walk(folderId, inheritedType, depth = 0) {
       if (depth < 3) await walk(f.id, typePrefix(f.name) || inheritedType, depth + 1);
       continue;
     }
-    if (f.mimeType !== GDOC && f.mimeType !== DOCX) continue;
+    const isMd =
+      f.mimeType === 'text/markdown' ||
+      f.mimeType === 'text/x-markdown' ||
+      /\.(md|markdown)$/i.test(f.name);
+    const isDocx = f.mimeType === DOCX || /\.docx$/i.test(f.name);
+    const isPdf = f.mimeType === PDF || /\.pdf$/i.test(f.name);
+    if (f.mimeType !== GDOC && !isDocx && !isMd && !isPdf) continue;
 
-    const base = safe(f.name.replace(/\.docx$/i, ''));
+    const ext = isMd ? '.md' : isPdf ? '.pdf' : '.docx';
+    const base = safe(f.name.replace(/\.(docx|md|markdown|pdf)$/i, ''));
     const type = typePrefix(base) ? '' : inheritedType; // ad zaten türü içeriyorsa önek ekleme
     const date = f.createdTime.slice(0, 10);
     const hasDate = /\d{4}[-._]\d{2}[-._]\d{2}|\d{2}[-._]\d{2}[-._]\d{4}/.test(base);
-    const fileName = [hasDate ? '' : date, type, base].filter(Boolean).join('-') + '.docx';
+    const fileName = [hasDate ? '' : date, type, base].filter(Boolean).join('-') + ext;
 
     const buf =
       f.mimeType === GDOC
@@ -96,3 +115,4 @@ async function walk(folderId, inheritedType, depth = 0) {
 
 for (const id of folderIds) await walk(id, '');
 console.log(`Drive eşitlemesi tamam: ${count} dosya.`);
+

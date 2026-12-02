@@ -1,6 +1,5 @@
 ---
 import Base from '../../layouts/Base.astro';
-import PostCard from '../../components/PostCard.astro';
 import { getPosts, url, fmtDate, readingMinutes, typeLabel } from '../../lib/posts';
 import { render } from 'astro:content';
 
@@ -12,68 +11,152 @@ export async function getStaticPaths() {
       post,
       newer: posts[i - 1],
       older: posts[i + 1],
-      related: posts.filter((p) => p.id !== post.id && p.data.type === post.data.type).slice(0, 3),
     },
   }));
 }
-const { post, newer, older, related } = Astro.props;
+
+const { post, newer, older } = Astro.props;
 const { Content, headings } = await render(post);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
 ---
-<Base title={post.data.title} description={post.data.description}>
-  <div class="progress" id="progress"></div>
-  <main class="wrap">
-    <header class="post-head">
-      <span class="meta"><span class={`badge ${post.data.type}`}>{typeLabel(post.data.type)}</span> {fmtDate(post.data.date)} · {readingMinutes(post)} dk okuma</span>
-      <h1>{post.data.title}</h1>
-    </header>
+<Base title={`${post.data.title} — İstihbarat Arşivi`} description={post.data.description}>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+  <main id="main-content" class="wrap">
+    <div class="read-grid">
+      <div>
+        <header class="read-head">
+          <span class="panel-label">
+            {typeLabel(post.data.type)} Rapor · {fmtDate(post.data.date)} · {wordCount.toLocaleString('tr-TR')} kelime · {readingMinutes(post)} dk okuma
+          </span>
+          <h1>{post.data.title}</h1>
+          <div class="read-sub">
+            <a href={url('/arsiv/')}>← Tüm arşive dön</a>
+          </div>
+        </header>
 
-    <div class="post-layout">
-      <article class="article glass"><Content /></article>
-      <aside class="sidebar">
         {toc.length > 0 && (
-          <div class="glass">
-            <h4>İçindekiler</h4>
-            <ul class="toc">
-              {toc.map((h) => <li class={h.depth === 3 ? 'l3' : ''}><a href={`#${h.slug}`}>{h.text}</a></li>)}
+          <details class="toc-mobile">
+            <summary>İçindekiler ({toc.length} başlık)</summary>
+            <ul class="toc-list">
+              {toc.map((h) => (
+                <li class={h.depth === 3 ? 'l3' : ''}>
+                  <a href={`#${h.slug}`}>{h.text}</a>
+                </li>
+              ))}
             </ul>
-          </div>
+          </details>
         )}
-        <div class="glass">
-          <h4>Paylaş</h4>
-          <div class="share">
-            <a id="share-x" href="#" target="_blank" rel="noopener">X</a>
-            <a id="share-li" href="#" target="_blank" rel="noopener">LinkedIn</a>
-            <button id="copy" type="button">Kopyala</button>
-          </div>
-        </div>
-      </aside>
+
+        <article class="article" id="report-article">
+          <Content />
+
+          {post.data.hasPrivateSection && (
+            <aside class="private-notice" aria-label="Yayın güvenliği notu">
+              <strong>Editoryal Not:</strong> Bu raporun kişisel adaptasyon ve özel proje stratejileri bölümü yayın güvenliği politikası gereği herkese açık arşivde gizlenmiştir.
+            </aside>
+          )}
+        </article>
+
+        <nav class="pager" aria-label="Raporlar arası gezinme">
+          {older ? (
+            <a href={url(`/yazilar/${older.id}/`)}>
+              <small>← Önceki rapor</small>
+              {older.data.title}
+            </a>
+          ) : <span></span>}
+          {newer ? (
+            <a class="next" href={url(`/yazilar/${newer.id}/`)}>
+              <small>Sonraki rapor →</small>
+              {newer.data.title}
+            </a>
+          ) : <span></span>}
+        </nav>
+      </div>
+
+      {toc.length > 0 && (
+        <aside class="toc-box" aria-label="Rapor içindekiler">
+          <h2>İçindekiler</h2>
+          <ul class="toc-list" id="toc-desktop">
+            {toc.map((h) => (
+              <li class={h.depth === 3 ? 'l3' : ''}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
     </div>
-
-    <nav class="pager">
-      {older ? <a class="glass" href={url(`/yazilar/${older.id}/`)}><small>← Önceki</small>{older.data.title}</a> : <span></span>}
-      {newer ? <a class="glass next" href={url(`/yazilar/${newer.id}/`)}><small>Sonraki →</small>{newer.data.title}</a> : <span></span>}
-    </nav>
-
-    {related.length > 0 && (
-      <>
-        <div class="section-title"><h2>İlgili raporlar</h2></div>
-        <div class="bento">{related.map((p) => <PostCard post={p} variant="daily" />)}</div>
-      </>
-    )}
   </main>
 
   <script is:inline>
+    // Okuma ilerleme çubuğu
     const bar = document.getElementById('progress');
-    const upd = () => {
+    const updProgress = () => {
       const h = document.documentElement;
-      bar.style.width = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100 + '%';
+      const pct = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100;
+      bar.style.width = Math.min(100, Math.max(0, pct)) + '%';
     };
-    addEventListener('scroll', upd, { passive: true }); upd();
-    const u = encodeURIComponent(location.href), t = encodeURIComponent(document.title);
-    document.getElementById('share-x').href = `https://twitter.com/intent/tweet?url=${u}&text=${t}`;
-    document.getElementById('share-li').href = `https://www.linkedin.com/sharing/share-offsite/?url=${u}`;
-    const c = document.getElementById('copy');
-    c.onclick = async () => { await navigator.clipboard.writeText(location.href); c.textContent = 'Kopyalandı ✓'; setTimeout(() => (c.textContent = 'Kopyala'), 1500); };
+    addEventListener('scroll', updProgress, { passive: true });
+    updProgress();
+
+    // Bölüm bağlantıları (#) ve tablo yatay kaydırma sarmalayıcısı
+    const article = document.getElementById('report-article');
+    if (article) {
+      article.querySelectorAll('h2[id], h3[id], h4[id]').forEach((h) => {
+        const a = document.createElement('a');
+        a.className = 'anchor';
+        a.href = '#' + h.id;
+        a.setAttribute('aria-label', h.textContent + ' bölümüne bağlantı');
+        a.textContent = '#';
+        h.appendChild(a);
+      });
+
+      article.querySelectorAll('table').forEach((t) => {
+        if (t.parentElement && t.parentElement.classList.contains('table-wrap')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'table-wrap';
+        t.parentNode.insertBefore(wrap, t);
+        wrap.appendChild(t);
+      });
+
+      // Kanıt durumu etiketlerini (corroborated, primary_claim, developing) sade nokta göstergesiyle biçimlendir
+      const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.parentElement && ['CODE', 'PRE', 'A', 'SCRIPT', 'STYLE'].includes(n.parentElement.tagName)) continue;
+        if (/\b(corroborated|primary_claim|developing)\b/.test(n.nodeValue)) nodes.push(n);
+      }
+      nodes.forEach((node) => {
+        const frag = document.createDocumentFragment();
+        const parts = node.nodeValue.split(/\b(corroborated|primary_claim|developing)\b/g);
+        parts.forEach((part) => {
+          if (part === 'corroborated' || part === 'primary_claim' || part === 'developing') {
+            const span = document.createElement('span');
+            span.className = 'ev ' + (part === 'corroborated' ? 'ev-corr' : part === 'primary_claim' ? 'ev-prim' : 'ev-dev');
+            span.textContent = part;
+            frag.appendChild(span);
+          } else if (part) {
+            frag.appendChild(document.createTextNode(part));
+          }
+        });
+        node.parentNode.replaceChild(frag, node);
+      });
+    }
+
+    // Aktif bölümü İçindekiler menüsünde vurgula
+    const tocLinks = Array.from(document.querySelectorAll('#toc-desktop a'));
+    const headings = Array.from(document.querySelectorAll('#report-article h2[id], #report-article h3[id]'));
+    const updToc = () => {
+      if (!tocLinks.length || !headings.length) return;
+      let current = headings[0].id;
+      for (const h of headings) {
+        if (h.getBoundingClientRect().top <= 130) current = h.id;
+      }
+      tocLinks.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
+    };
+    addEventListener('scroll', updToc, { passive: true });
+    updToc();
   </script>
 </Base>

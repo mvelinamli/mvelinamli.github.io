@@ -4,10 +4,12 @@ import PostList from '../components/PostList.astro';
 import { getPosts } from '../lib/posts';
 const posts = await getPosts();
 ---
-<Base title="Arşiv">
-  <main class="wrap narrow">
-    <h1 class="page-title">Arşiv</h1>
+<Base title="Arşiv — BM & Girişimcilik İstihbaratı">
+  <main id="main-content" class="wrap">
+    <header class="page-head">
+      <h1>Yayın Arşivi</h1>
+      <p>Tüm günlük ve haftalık istihbarat raporlarının yıl ve ay bazında kronolojik dizini.</p>
+    </header>
     <PostList posts={posts} active="all" />
   </main>
 </Base>
-

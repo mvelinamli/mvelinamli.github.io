@@ -1,47 +1,63 @@
 ---
 import Base from '../layouts/Base.astro';
-import PostCard from '../components/PostCard.astro';
-import { getPosts, url } from '../lib/posts';
+import { getPosts, url, fmtDate, readingMinutes, typeLabel } from '../lib/posts';
+
 const posts = await getPosts();
-const weekly = posts.filter((p) => p.data.type === 'haftalik');
 const daily = posts.filter((p) => p.data.type === 'gunluk');
-const featured = weekly[0];
-const latestDaily = daily.slice(0, 3);
-const latest = posts[0];
+const weekly = posts.filter((p) => p.data.type === 'haftalik');
+const latestDaily = daily[0];
+const latestWeekly = weekly[0];
+const recent = posts.slice(0, 12);
 ---
 <Base>
-  <main class="wrap">
-    <section class="hero">
-      <h1>Mühendislik &amp; Girişimcilik İstihbaratı</h1>
-      <p>Her gün ve her hafta, yapay zekâ ile derlenmiş bilgisayar mühendisliği ve girişimcilik özetleri.</p>
-      <div class="actions">
-        {latest && <a class="btn primary" href={url(`/yazilar/${latest.id}/`)}>Son raporu oku</a>}
-        <a class="btn" href={url('/rss.xml')}>RSS</a>
+  <main id="main-content" class="wrap">
+    <div class="status-bar">
+      <span>ARŞİV: {posts.length} RAPOR ({daily.length} GÜNLÜK · {weekly.length} HAFTALIK)</span>
+      {posts[0] && <span>SON YAYIN: {fmtDate(posts[0].data.date)}</span>}
+    </div>
+
+    {posts.length === 0 ? (
+      <div class="panel">
+        <p>Henüz yayımlanmış rapor yok. <code>inbox/</code> klasörüne rapor ekleyip <code>npm run import</code> çalıştırın.</p>
       </div>
-    </section>
-
-    {posts.length === 0 && <div class="glass empty">Henüz rapor yok. <code>inbox/</code> klasörüne .docx ekleyip <code>npm run import</code> çalıştır.</div>}
-
-    {featured && (
-      <div class="bento">
-        <PostCard post={featured} variant="featured" />
-        <div class="card side glass">
-          <span class="meta">Hakkında</span>
-          <h3>Rapor akışı</h3>
-          <p>{daily.length} günlük ve {weekly.length} haftalık rapor. Okuma süresi, içindekiler ve RSS ile takip et.</p>
-          <p><a href={url('/arsiv/')}>Tüm arşiv →</a></p>
-        </div>
-      </div>
-    )}
-
-    {latestDaily.length > 0 && (
+    ) : (
       <>
-        <div class="section-title">
-          <h2>Son Günlük Raporlar</h2>
-          <a href={url('/gunluk/')}>Tümünü gör →</a>
+        <div class="desk-grid">
+          {latestDaily && (
+            <section class="panel" aria-label="En güncel günlük rapor">
+              <span class="panel-label">En Güncel Günlük · {fmtDate(latestDaily.data.date)} · {readingMinutes(latestDaily)} dk</span>
+              <h1><a href={url(`/yazilar/${latestDaily.id}/`)}>{latestDaily.data.title}</a></h1>
+              {latestDaily.data.description && <p>{latestDaily.data.description}</p>}
+              <div class="panel-foot">
+                <a href={url(`/yazilar/${latestDaily.id}/`)}>Raporu oku →</a>
+              </div>
+            </section>
+          )}
+          {latestWeekly && (
+            <section class="panel" aria-label="Son haftalık sentez">
+              <span class="panel-label">Son Haftalık Sentez · {fmtDate(latestWeekly.data.date)} · {readingMinutes(latestWeekly)} dk</span>
+              <h2><a href={url(`/yazilar/${latestWeekly.id}/`)}>{latestWeekly.data.title}</a></h2>
+              {latestWeekly.data.description && <p>{latestWeekly.data.description}</p>}
+              <div class="panel-foot">
+                <a href={url('/haftalik/')}>Tüm haftalık raporlar →</a>
+              </div>
+            </section>
+          )}
         </div>
-        <div class="bento">
-          {latestDaily.map((p) => <PostCard post={p} variant="daily" />)}
+
+        <div class="table-head">
+          <h2>Son Raporlar (Kronolojik Dizin)</h2>
+          <a href={url('/arsiv/')} style="font-size:0.88rem;font-weight:500;">Tümünü ara ve filtrele ({posts.length}) →</a>
+        </div>
+        <div class="index-box">
+          {recent.map((p) => (
+            <a class="arch-row" href={url(`/yazilar/${p.id}/`)}>
+              <span class="arch-date">{p.data.date.toISOString().slice(0, 10)}</span>
+              <span class={`arch-type ${p.data.type}`}>{typeLabel(p.data.type)}</span>
+              <span class="arch-title">{p.data.title}</span>
+              <span class="arch-mins">{readingMinutes(p)} dk</span>
+            </a>
+          ))}
         </div>
       </>
     )}

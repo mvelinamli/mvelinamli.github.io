@@ -4,9 +4,12 @@ import PostList from '../components/PostList.astro';
 import { getPosts } from '../lib/posts';
 const posts = (await getPosts()).filter((p) => p.data.type === 'gunluk');
 ---
-<Base title="Günlük Raporlar">
-  <main class="wrap narrow">
-    <h1 class="page-title">Günlük Raporlar</h1>
+<Base title="Günlük Raporlar — BM & Girişimcilik İstihbaratı">
+  <main id="main-content" class="wrap">
+    <header class="page-head">
+      <h1>Günlük Raporlar</h1>
+      <p>Günlük bilgisayar mühendisliği, siber güvenlik ve teknoloji ekonomisi özetleri.</p>
+    </header>
     <PostList posts={posts} active="gunluk" />
   </main>
 </Base>

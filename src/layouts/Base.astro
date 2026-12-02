@@ -1,9 +1,14 @@
 ---
-import '../styles/glass.css';
+import '../styles/editorial.css';
 import { url } from '../lib/posts';
-const { title = 'Mühendislik & Girişimcilik İstihbaratı', description = 'Bilgisayar mühendisliği ve girişimcilik üzerine günlük ve haftalık istihbarat raporları.' } = Astro.props;
+
+const {
+  title = 'BM & Girişimcilik İstihbaratı',
+  description = 'Bilgisayar mühendisliği ve girişimcilik üzerine günlük ve haftalık teknik istihbarat raporları.',
+} = Astro.props;
 const path = Astro.url.pathname;
 const is = (s: string) => path.includes(s);
+const isHome = path === url('/') || path === url('') + '/';
 ---
 <!doctype html>
 <html lang="tr">
@@ -12,45 +17,41 @@ const is = (s: string) => path.includes(s);
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{title}</title>
   <meta name="description" content={description} />
-  <link rel="alternate" type="application/rss+xml" title="İstihbarat" href={url('/rss.xml')} />
+  <link rel="alternate" type="application/rss+xml" title="BM & Girişimcilik İstihbaratı" href={url('/rss.xml')} />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <script is:inline>
     const t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.dataset.theme = t;
   </script>
 </head>
 <body>
-  <div class="orbs" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-
-  <header class="nav">
-    <div class="pill glass">
-      <a class="brand" href={url('/')}>📡 İstihbarat</a>
-      <nav class="nav-links">
-        <a href={url('/gunluk/')} class={is('/gunluk') ? 'on' : ''}>Günlük</a>
-        <a href={url('/haftalik/')} class={is('/haftalik') ? 'on' : ''}>Haftalık</a>
-        <a href={url('/arsiv/')} class={is('/arsiv') ? 'on' : ''}>Arşiv</a>
-        <button class="icon-btn" id="theme" aria-label="Tema değiştir">◐</button>
+  <a class="skip-link" href="#main-content">İçeriğe geç</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href={url('/')}>
+        BM &amp; Girişimcilik İstihbaratı
+        <span class="brand-tag">Arşiv</span>
+      </a>
+      <nav class="nav" aria-label="Ana gezinme">
+        <a href={url('/')} class={isHome ? 'on' : ''} aria-current={isHome ? 'page' : undefined}>Ana Sayfa</a>
+        <a href={url('/gunluk/')} class={is('/gunluk') ? 'on' : ''} aria-current={is('/gunluk') ? 'page' : undefined}>Günlük</a>
+        <a href={url('/haftalik/')} class={is('/haftalik') ? 'on' : ''} aria-current={is('/haftalik') ? 'page' : undefined}>Haftalık</a>
+        <a href={url('/arsiv/')} class={is('/arsiv') ? 'on' : ''} aria-current={is('/arsiv') ? 'page' : undefined}>Arşiv</a>
+        <button class="theme-btn" id="theme" type="button" aria-label="Açık veya koyu temaya geç">Tema</button>
       </nav>
     </div>
   </header>
 
   <slot />
 
-  <footer class="footer wrap">
-    <div class="pill glass">
-      <span class="meta">Gemini Spark ile hazırlanan raporlardan derlenmiştir.</span>
-      <a href={url('/rss.xml')}>RSS</a>
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Gemini Spark ile hazırlanan araştırma raporlarından derlenmiştir.</span>
+      <a href={url('/rss.xml')}>RSS Akışı</a>
     </div>
   </footer>
-
-  <nav class="tabbar glass" aria-label="Ana gezinme">
-    <a href={url('/')} class={path === url('/') || path === url('') + '/' ? 'on' : ''}><span>🏠</span>Ana Sayfa</a>
-    <a href={url('/gunluk/')} class={is('/gunluk') ? 'on' : ''}><span>📰</span>Günlük</a>
-    <a href={url('/haftalik/')} class={is('/haftalik') ? 'on' : ''}><span>🗓️</span>Haftalık</a>
-    <a href={url('/arsiv/')} class={is('/arsiv') ? 'on' : ''}><span>🔎</span>Arşiv</a>
-  </nav>
 
   <script is:inline>
     document.getElementById('theme').onclick = () => {
