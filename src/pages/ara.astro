@@ -1,0 +1,73 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../lib/posts';
+
+const pagefindCss = url('/pagefind/pagefind-ui.css');
+const pagefindJs = url('/pagefind/pagefind-ui.js');
+const bundlePath = url('/pagefind/');
+---
+<Base title="Ara — BM & Girişimcilik İstihbaratı" description="Tüm günlük ve haftalık raporların içeriklerinde tam metin arama yapın.">
+  <link rel="stylesheet" href={pagefindCss} />
+  <main id="main-content" class="wrap">
+    <header class="page-head">
+      <h1>Rapor İçeriklerinde Ara</h1>
+      <p>Tüm günlük ve haftalık raporların başlıklarında, alt başlıklarında ve tam metin içeriklerinde arama yapın.</p>
+    </header>
+
+    <div id="search" class="pf-wrap"></div>
+    <div id="search-fallback" class="panel" hidden>
+      <p>
+        Arama indeksi henüz yüklenemedi. Yerel geliştirmede Pagefind indeksini oluşturmak ve test etmek için
+        <code>npm run build &amp;&amp; npm run preview</code> komutunu çalıştırın.
+      </p>
+    </div>
+  </main>
+
+  <script is:inline define:vars={{ pagefindJs, bundlePath }}>
+    (function () {
+      const fallback = document.getElementById('search-fallback');
+      const script = document.createElement('script');
+      script.src = pagefindJs;
+      script.onload = function () {
+        if (typeof window.PagefindUI !== 'function') {
+          if (fallback) fallback.hidden = false;
+          return;
+        }
+        const ui = new window.PagefindUI({
+          element: '#search',
+          bundlePath,
+          showSubResults: true,
+          showImages: false,
+          resetStyles: false,
+          debounceTimeoutMs: 150,
+          translations: {
+            placeholder: 'Rapor içeriklerinde ara... (örn. Kubernetes, yapay zeka, yatırım)',
+            clear_search: 'Temizle',
+            load_more: 'Daha fazla sonuç göster',
+            search_label: 'Raporlarda ara',
+            filters_label: 'Filtreler',
+            zero_results: '"[SEARCH_TERM]" için eşleşen rapor bulunamadı.',
+            many_results: '"[SEARCH_TERM]" için [COUNT] rapor bulundu',
+            one_result: '"[SEARCH_TERM]" için 1 rapor bulundu',
+            alt_search: '"[SEARCH_TERM]" için sonuç bulunamadı. Bunun yerine "[DIFFERENT_TERM]" sonuçları gösteriliyor',
+            search_suggestion: '"[SEARCH_TERM]" için sonuç bulunamadı. Şu aramalardan birini deneyin:',
+            searching: '"[SEARCH_TERM]" aranıyor...',
+          },
+        });
+
+        const params = new URLSearchParams(window.location.search);
+        const initialQuery = params.get('q');
+        if (initialQuery) {
+          ui.triggerSearch(initialQuery);
+        }
+
+        const input = document.querySelector('#search input[type="text"]');
+        if (input) input.focus();
+      };
+      script.onerror = function () {
+        if (fallback) fallback.hidden = false;
+      };
+      document.head.appendChild(script);
+    })();
+  </script>
+</Base>

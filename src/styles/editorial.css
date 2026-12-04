@@ -243,6 +243,67 @@ pre code { background: none; padding: 0; }
   margin-top: 0.15rem;
   line-height: 1.45;
 }
+.arch-snippet {
+  grid-column: 3 / 5;
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin-top: 0.2rem;
+  line-height: 1.5;
+}
+.arch-snippet mark,
+.pf-wrap mark {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--fg);
+  padding: 0.05em 0.2em;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+/* Pagefind Arama Sayfası (/ara/) */
+.pf-wrap {
+  --pagefind-ui-scale: 0.95;
+  --pagefind-ui-primary: var(--accent);
+  --pagefind-ui-text: var(--fg);
+  --pagefind-ui-background: var(--bg);
+  --pagefind-ui-border: var(--border);
+  --pagefind-ui-tag: var(--surface);
+  --pagefind-ui-border-width: 1px;
+  --pagefind-ui-border-radius: 6px;
+  --pagefind-ui-font: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+.pf-wrap .pagefind-ui__search-input {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 400;
+}
+.pf-wrap .pagefind-ui__search-clear {
+  background: var(--surface);
+  color: var(--muted);
+}
+.pf-wrap .pagefind-ui__result {
+  border-top: 1px solid var(--border);
+  padding: 1.1rem 0;
+}
+.pf-wrap .pagefind-ui__result-link {
+  color: var(--fg);
+  font-weight: 600;
+}
+.pf-wrap .pagefind-ui__result-link:hover {
+  color: var(--accent);
+}
+.pf-wrap .pagefind-ui__result-excerpt {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.pf-wrap .pagefind-ui__button {
+  background: var(--surface);
+  color: var(--fg);
+  border: 1px solid var(--border);
+}
+.pf-wrap .pagefind-ui__button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
 /* Arşiv ve Liste Sayfaları */
 .page-head { margin-bottom: 1.5rem; }
@@ -510,6 +571,7 @@ pre code { background: none; padding: 0; }
   .arch-type { display: none; }
   .arch-title { grid-column: 1 / -1; }
   .arch-desc { grid-column: 1 / -1; }
+  .arch-snippet { grid-column: 1 / -1; }
   .pager { grid-template-columns: 1fr; }
   .arch-count { margin-left: 0; }
 }

@@ -24,19 +24,26 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
   <div class="progress" id="progress" aria-hidden="true"></div>
   <main id="main-content" class="wrap">
     <div class="read-grid">
-      <div>
-        <header class="read-head">
-          <span class="panel-label">
+      <div
+        data-pagefind-body
+        data-pagefind-filter={`Tür:${typeLabel(post.data.type)}`}
+        data-pagefind-sort={`date:${post.data.date.toISOString().slice(0, 10)}`}
+      >
+        <header
+          class="read-head"
+          data-pagefind-meta={`date:${fmtDate(post.data.date)}, type:${typeLabel(post.data.type)}`}
+        >
+          <span class="panel-label" data-pagefind-ignore>
             {typeLabel(post.data.type)} Rapor · {fmtDate(post.data.date)} · {wordCount.toLocaleString('tr-TR')} kelime · {readingMinutes(post)} dk okuma
           </span>
-          <h1>{post.data.title}</h1>
-          <div class="read-sub">
+          <h1 data-pagefind-meta="title">{post.data.title}</h1>
+          <div class="read-sub" data-pagefind-ignore>
             <a href={url('/arsiv/')}>← Tüm arşive dön</a>
           </div>
         </header>
 
         {toc.length > 0 && (
-          <details class="toc-mobile">
+          <details class="toc-mobile" data-pagefind-ignore>
             <summary>İçindekiler ({toc.length} başlık)</summary>
             <ul class="toc-list">
               {toc.map((h) => (
@@ -52,13 +59,13 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
           <Content />
 
           {post.data.hasPrivateSection && (
-            <aside class="private-notice" aria-label="Yayın güvenliği notu">
+            <aside class="private-notice" aria-label="Yayın güvenliği notu" data-pagefind-ignore>
               <strong>Editoryal Not:</strong> Bu raporun kişisel adaptasyon ve özel proje stratejileri bölümü yayın güvenliği politikası gereği herkese açık arşivde gizlenmiştir.
             </aside>
           )}
         </article>
 
-        <nav class="pager" aria-label="Raporlar arası gezinme">
+        <nav class="pager" aria-label="Raporlar arası gezinme" data-pagefind-ignore>
           {older ? (
             <a href={url(`/yazilar/${older.id}/`)}>
               <small>← Önceki rapor</small>
