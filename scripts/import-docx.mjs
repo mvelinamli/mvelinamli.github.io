@@ -158,13 +158,18 @@ for (const file of files) {
   const ext = path.extname(file).toLowerCase();
   const base = path.basename(file, path.extname(file));
   const stat = fs.statSync(full);
+  const buf = fs.readFileSync(full);
+
+  // İçerik imzasını kontrol et (uzantı yanlış olsa bile ikili docx/pdf dosyalarını doğru ayrıştır)
+  const isZipDocx = buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04;
+  const isPdfMagic = buf.length >= 5 && buf.subarray(0, 5).toString('ascii') === '%PDF-';
 
   let rawMd;
-  if (ext === '.docx') {
-    const { value: html } = await mammoth.convertToHtml({ path: full });
+  if (ext === '.docx' || isZipDocx) {
+    const { value: html } = await mammoth.convertToHtml({ buffer: buf });
     rawMd = td.turndown(compactHtmlTableCells(html));
-  } else if (ext === '.pdf') {
-    const parser = new PDFParse({ data: fs.readFileSync(full) });
+  } else if (ext === '.pdf' || isPdfMagic) {
+    const parser = new PDFParse({ data: buf });
     try {
       const result = await parser.getText();
       rawMd = (result?.text || '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n');
@@ -172,7 +177,7 @@ for (const file of files) {
       await parser.destroy();
     }
   } else {
-    rawMd = fs.readFileSync(full, 'utf8');
+    rawMd = buf.toString('utf8');
   }
 
   const { meta, body } = parseFrontmatter(rawMd);

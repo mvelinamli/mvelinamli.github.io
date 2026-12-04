@@ -3,8 +3,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Her gün 07:00 ve 13:00 (Türkiye saati) — UTC 04:00 / 10:00
-    - cron: '0 4,10 * * *'
+    # Her gün 09:35, 13:35 ve 18:35 (Türkiye saati) — UTC 06:35, 10:35, 15:35
+    - cron: '35 6,10,15 * * *'
   workflow_dispatch:
 permissions:
   contents: read

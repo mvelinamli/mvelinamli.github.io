@@ -84,25 +84,29 @@ async function walk(folderId, inheritedType, depth = 0) {
       if (depth < 3) await walk(f.id, typePrefix(f.name) || inheritedType, depth + 1);
       continue;
     }
+    const isGdoc = f.mimeType === GDOC;
     const isMd =
-      f.mimeType === 'text/markdown' ||
-      f.mimeType === 'text/x-markdown' ||
-      /\.(md|markdown)$/i.test(f.name);
-    const isDocx = f.mimeType === DOCX || /\.docx$/i.test(f.name);
-    const isPdf = f.mimeType === PDF || /\.pdf$/i.test(f.name);
-    if (f.mimeType !== GDOC && !isDocx && !isMd && !isPdf) continue;
+      !isGdoc &&
+      (f.mimeType === 'text/markdown' ||
+        f.mimeType === 'text/x-markdown' ||
+        /\.(md|markdown)$/i.test(f.name));
+    const isDocx = !isGdoc && (f.mimeType === DOCX || /\.docx$/i.test(f.name));
+    const isPdf = !isGdoc && (f.mimeType === PDF || /\.pdf$/i.test(f.name));
+    if (!isGdoc && !isDocx && !isMd && !isPdf) {
+      console.log(`↷ Atlandı (${f.mimeType}): ${f.name}`);
+      continue;
+    }
 
-    const ext = isMd ? '.md' : isPdf ? '.pdf' : '.docx';
+    const ext = isGdoc ? '.docx' : isMd ? '.md' : isPdf ? '.pdf' : '.docx';
     const base = safe(f.name.replace(/\.(docx|md|markdown|pdf)$/i, ''));
     const type = typePrefix(base) ? '' : inheritedType; // ad zaten türü içeriyorsa önek ekleme
     const date = f.createdTime.slice(0, 10);
     const hasDate = /\d{4}[-._]\d{2}[-._]\d{2}|\d{2}[-._]\d{2}[-._]\d{4}/.test(base);
     const fileName = [hasDate ? '' : date, type, base].filter(Boolean).join('-') + ext;
 
-    const buf =
-      f.mimeType === GDOC
-        ? await api(`/files/${f.id}/export`, { mimeType: DOCX }, true)
-        : await api(`/files/${f.id}`, { alt: 'media', supportsAllDrives: 'true' }, true);
+    const buf = isGdoc
+      ? await api(`/files/${f.id}/export`, { mimeType: DOCX }, true)
+      : await api(`/files/${f.id}`, { alt: 'media', supportsAllDrives: 'true' }, true);
 
     const dest = path.join('inbox', fileName);
     fs.writeFileSync(dest, Buffer.from(buf));
