@@ -1212,6 +1212,18 @@ input[type='checkbox'][switch]:focus-visible {
   transform: scale(0.96);
 }
 
+.podcast-play .ico-pause {
+  display: none;
+}
+
+.podcast-card.is-playing .podcast-play .ico-play {
+  display: none;
+}
+
+.podcast-card.is-playing .podcast-play .ico-pause {
+  display: block;
+}
+
 .podcast-skip-group {
   display: inline-flex;
   gap: 0.25rem;
