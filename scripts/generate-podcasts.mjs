@@ -22,7 +22,7 @@ const DAILY_CUTOFF = process.env.AUDIO_DAILY_CUTOFF || '2026-12-09';
 const MAX_PER_RUN = Math.max(1, Number(process.env.AUDIO_MAX_PER_RUN || 3));
 const MAX_SOURCES = Math.max(0, Number(process.env.AUDIO_MAX_SOURCES || 6));
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const GITHUB_REPO = process.env.GITHUB_REPOSITORY || '';
 const GH_TOKEN = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || '';
 
@@ -212,6 +212,30 @@ async function fetchSourceSnippets(candidates, maxSources) {
   return results;
 }
 
+async function discoverFlashModels() {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+      { signal: AbortSignal.timeout(10000) }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.models || [])
+      .filter(
+        (m) =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /gemini-[0-9.]+-flash/i.test(m.name || '') &&
+          !/tts|image|audio|lite/i.test(m.name || '')
+      )
+      .map((m) => String(m.name).replace(/^models\//, ''))
+      .sort()
+      .reverse();
+  } catch {
+    return [];
+  }
+}
+
 async function callGeminiForScript({ title, type, date, body, sources }) {
   const isWeekly = type === 'haftalik';
   const turnTarget = isWeekly ? '28 ila 38 replik (yaklaşık 8–11 dakika)' : '18 ila 24 replik (yaklaşık 5–7 dakika)';
@@ -246,12 +270,14 @@ ${body.slice(0, 26000)}
 --- BİRİNCİL KAYNAK METİNLERİ ---
 ${sourcesBlock}`;
 
-  const modelsToTry = [GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash'].filter(
+  let modelsToTry = [GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-flash-latest'].filter(
     (v, i, arr) => v && arr.indexOf(v) === i
   );
+  let discovered = false;
 
   let lastErr = null;
-  for (const model of modelsToTry) {
+  for (let idx = 0; idx < modelsToTry.length; idx++) {
+    const model = modelsToTry[idx];
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const res = await fetch(endpoint, {
       method: 'POST',
@@ -280,7 +306,16 @@ ${sourcesBlock}`;
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       lastErr = new Error(`Gemini (${model}) HTTP ${res.status}: ${errText.slice(0, 300)}`);
-      if (res.status === 404) continue;
+      if (res.status === 404) {
+        if (!discovered && idx === modelsToTry.length - 1) {
+          discovered = true;
+          const extra = await discoverFlashModels();
+          for (const m of extra) {
+            if (!modelsToTry.includes(m)) modelsToTry.push(m);
+          }
+        }
+        continue;
+      }
       throw lastErr;
     }
 
