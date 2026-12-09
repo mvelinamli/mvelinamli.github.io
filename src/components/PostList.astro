@@ -30,6 +30,14 @@ const tabs = [
       </a>
     ))}
   </nav>
+  <div class="arch-filters" role="group" aria-label="Kişisel okuma filtreleri">
+    <button type="button" class="arch-filter-btn" id="filter-bookmarks" aria-pressed="false">
+      Yer İmleri <span class="filter-count" id="bm-count"></span>
+    </button>
+    <button type="button" class="arch-filter-btn" id="filter-unread" aria-pressed="false">
+      Okunmayanlar
+    </button>
+  </div>
   <span class="arch-count" id="archive-count">{posts.length} rapor</span>
 </div>
 
@@ -46,10 +54,14 @@ const tabs = [
             const postUrl = url(`/yazilar/${p.id}/`);
             const searchText = `${p.data.title} ${iso} ${p.data.description ?? ''}`.toLocaleLowerCase('tr-TR');
             return (
-              <a class="arch-row" href={postUrl} data-url={postUrl} data-search={searchText}>
+              <a class="arch-row" href={postUrl} data-post-id={p.id} data-url={postUrl} data-search={searchText}>
                 <span class="arch-date">{fmtDate(p.data.date)}</span>
                 <span class={`arch-type ${p.data.type}`}>{typeLabel(p.data.type)}</span>
-                <span class="arch-title">{p.data.title}</span>
+                <span class="arch-title">
+                  {p.data.title}
+                  <span class="badge-bm" hidden title="Yer iminde">★</span>
+                  <span class="badge-read" hidden>Okundu</span>
+                </span>
                 <span class="arch-mins">{readingMinutes(p)} dk</span>
                 {p.data.description && <span class="arch-desc">{p.data.description}</span>}
                 <span class="arch-snippet" hidden></span>
@@ -60,14 +72,67 @@ const tabs = [
       </section>
     ))}
   </div>
+  <div class="panel" id="archive-empty" hidden>
+    <p>Seçili filtrelere uyan rapor bulunamadı.</p>
+  </div>
 )}
 
 <script is:inline define:vars={{ pagefindJs }}>
   (function () {
     const input = document.getElementById('archive-search');
     const countEl = document.getElementById('archive-count');
+    const emptyEl = document.getElementById('archive-empty');
+    const bmBtn = document.getElementById('filter-bookmarks');
+    const unreadBtn = document.getElementById('filter-unread');
+    const bmCountEl = document.getElementById('bm-count');
     const groups = Array.from(document.querySelectorAll('.arch-group'));
+    const allRows = Array.from(document.querySelectorAll('.arch-row'));
     if (!input) return;
+
+    const lib = window.__istihbarat;
+    let onlyBookmarks = window.location.hash === '#yer-imleri';
+    let onlyUnread = false;
+
+    const syncLibraryBadges = () => {
+      if (!lib) return;
+      const readSet = lib.getRead();
+      const bmSet = lib.getBookmarks();
+      let bmInList = 0;
+
+      allRows.forEach((r) => {
+        const id = r.dataset.postId || '';
+        const isRd = readSet.has(id);
+        const isBm = bmSet.has(id);
+        if (isBm) bmInList++;
+        r.classList.toggle('is-read', isRd);
+        r.classList.toggle('is-bookmarked', isBm);
+        const rdEl = r.querySelector('.badge-read');
+        const bmEl = r.querySelector('.badge-bm');
+        if (rdEl) rdEl.hidden = !isRd;
+        if (bmEl) bmEl.hidden = !isBm;
+      });
+
+      if (bmCountEl) bmCountEl.textContent = bmInList > 0 ? `(${bmInList})` : '';
+    };
+
+    const passesPersonalFilters = (r) => {
+      if (!lib) return true;
+      const id = r.dataset.postId || '';
+      if (onlyBookmarks && !lib.isBookmarked(id)) return false;
+      if (onlyUnread && lib.isRead(id)) return false;
+      return true;
+    };
+
+    const syncFilterButtons = () => {
+      if (bmBtn) {
+        bmBtn.setAttribute('aria-pressed', onlyBookmarks ? 'true' : 'false');
+        bmBtn.classList.toggle('on', onlyBookmarks);
+      }
+      if (unreadBtn) {
+        unreadBtn.setAttribute('aria-pressed', onlyUnread ? 'true' : 'false');
+        unreadBtn.classList.toggle('on', onlyUnread);
+      }
+    };
 
     const normUrl = (u) => {
       try {
@@ -90,12 +155,19 @@ const tabs = [
       return pfPromise;
     };
 
+    const updateEmptyState = (visible) => {
+      if (countEl) countEl.textContent = visible + ' rapor';
+      if (emptyEl) emptyEl.hidden = visible > 0;
+    };
+
     const resetList = () => {
       let visible = 0;
       groups.forEach((g) => {
         const rows = Array.from(g.querySelectorAll('.arch-row'));
+        let groupVis = 0;
         rows.forEach((r) => {
-          r.style.display = '';
+          const show = passesPersonalFilters(r);
+          r.style.display = show ? '' : 'none';
           const snip = r.querySelector('.arch-snippet');
           const desc = r.querySelector('.arch-desc');
           if (snip) {
@@ -103,11 +175,14 @@ const tabs = [
             snip.innerHTML = '';
           }
           if (desc) desc.hidden = false;
-          visible++;
+          if (show) {
+            groupVis++;
+            visible++;
+          }
         });
-        g.style.display = '';
+        g.style.display = groupVis > 0 ? '' : 'none';
       });
-      if (countEl) countEl.textContent = visible + ' rapor';
+      updateEmptyState(visible);
     };
 
     const fallbackFilter = (q) => {
@@ -118,7 +193,7 @@ const tabs = [
         let groupVis = 0;
         rows.forEach((r) => {
           const hay = r.dataset.search || '';
-          const match = terms.every((t) => hay.includes(t));
+          const match = terms.every((t) => hay.includes(t)) && passesPersonalFilters(r);
           r.style.display = match ? '' : 'none';
           const snip = r.querySelector('.arch-snippet');
           const desc = r.querySelector('.arch-desc');
@@ -134,7 +209,7 @@ const tabs = [
         });
         g.style.display = groupVis > 0 ? '' : 'none';
       });
-      if (countEl) countEl.textContent = visible + ' rapor';
+      updateEmptyState(visible);
     };
 
     let seq = 0;
@@ -173,7 +248,7 @@ const tabs = [
         let groupVis = 0;
         rows.forEach((r) => {
           const key = normUrl(r.dataset.url || r.getAttribute('href'));
-          const matched = matchMap.has(key);
+          const matched = matchMap.has(key) && passesPersonalFilters(r);
           r.style.display = matched ? '' : 'none';
           const snip = r.querySelector('.arch-snippet');
           const desc = r.querySelector('.arch-desc');
@@ -197,12 +272,36 @@ const tabs = [
         g.style.display = groupVis > 0 ? '' : 'none';
       });
 
-      if (countEl) countEl.textContent = visible + ' rapor';
+      updateEmptyState(visible);
     };
 
     input.addEventListener('input', () => {
       clearTimeout(timer);
       timer = setTimeout(runSearch, 140);
     });
+
+    if (bmBtn) {
+      bmBtn.addEventListener('click', () => {
+        onlyBookmarks = !onlyBookmarks;
+        syncFilterButtons();
+        runSearch();
+      });
+    }
+    if (unreadBtn) {
+      unreadBtn.addEventListener('click', () => {
+        onlyUnread = !onlyUnread;
+        syncFilterButtons();
+        runSearch();
+      });
+    }
+
+    window.addEventListener('istihbarat:library', () => {
+      syncLibraryBadges();
+      runSearch();
+    });
+
+    syncLibraryBadges();
+    syncFilterButtons();
+    if (onlyBookmarks || onlyUnread) runSearch();
   })();
 </script>

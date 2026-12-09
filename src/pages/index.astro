@@ -13,7 +13,10 @@ const recent = posts.slice(0, 12);
   <main id="main-content" class="wrap">
     <div class="status-bar">
       <span>ARŞİV: {posts.length} RAPOR ({daily.length} GÜNLÜK · {weekly.length} HAFTALIK)</span>
-      {posts[0] && <span>SON YAYIN: {fmtDate(posts[0].data.date)}</span>}
+      <span class="status-right">
+        <a href={url('/arsiv/#yer-imleri')} id="home-bm-link" class="status-bm" hidden></a>
+        {posts[0] && <span>SON YAYIN: {fmtDate(posts[0].data.date)}</span>}
+      </span>
     </div>
 
     {posts.length === 0 ? (
@@ -51,10 +54,14 @@ const recent = posts.slice(0, 12);
         </div>
         <div class="index-box">
           {recent.map((p) => (
-            <a class="arch-row" href={url(`/yazilar/${p.id}/`)}>
+            <a class="arch-row" href={url(`/yazilar/${p.id}/`)} data-post-id={p.id}>
               <span class="arch-date">{p.data.date.toISOString().slice(0, 10)}</span>
               <span class={`arch-type ${p.data.type}`}>{typeLabel(p.data.type)}</span>
-              <span class="arch-title">{p.data.title}</span>
+              <span class="arch-title">
+                {p.data.title}
+                <span class="badge-bm" hidden title="Yer iminde">★</span>
+                <span class="badge-read" hidden>Okundu</span>
+              </span>
               <span class="arch-mins">{readingMinutes(p)} dk</span>
             </a>
           ))}
@@ -62,4 +69,40 @@ const recent = posts.slice(0, 12);
       </>
     )}
   </main>
+
+  <script is:inline>
+    (function () {
+      const lib = window.__istihbarat;
+      if (!lib) return;
+      const rows = Array.from(document.querySelectorAll('.arch-row[data-post-id]'));
+      const bmLink = document.getElementById('home-bm-link');
+
+      const syncHome = () => {
+        const readSet = lib.getRead();
+        const bmSet = lib.getBookmarks();
+        rows.forEach((r) => {
+          const id = r.dataset.postId || '';
+          const isRd = readSet.has(id);
+          const isBm = bmSet.has(id);
+          r.classList.toggle('is-read', isRd);
+          r.classList.toggle('is-bookmarked', isBm);
+          const rdEl = r.querySelector('.badge-read');
+          const bmEl = r.querySelector('.badge-bm');
+          if (rdEl) rdEl.hidden = !isRd;
+          if (bmEl) bmEl.hidden = !isBm;
+        });
+        if (bmLink) {
+          if (bmSet.size > 0) {
+            bmLink.textContent = `★ ${bmSet.size} YER İMİ`;
+            bmLink.hidden = false;
+          } else {
+            bmLink.hidden = true;
+          }
+        }
+      };
+
+      window.addEventListener('istihbarat:library', syncHome);
+      syncHome();
+    })();
+  </script>
 </Base>

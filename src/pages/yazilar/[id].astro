@@ -20,8 +20,11 @@ const { Content, headings } = await render(post);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
 ---
-<Base title={`${post.data.title} — İstihbarat Arşivi`} description={post.data.description}>
+<Base title={`${post.data.title} — İstihbarat Arşivi`} description={post.data.description} pageType="report">
   <div class="progress" id="progress" aria-hidden="true"></div>
+  <button type="button" class="zen-exit-btn" id="zen-exit-btn" aria-label="Zen modundan çık">
+    Zen Modundan Çık <kbd>Esc</kbd>
+  </button>
   <main id="main-content" class="wrap">
     <div class="read-grid">
       <div
@@ -39,6 +42,92 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
           <h1 data-pagefind-meta="title">{post.data.title}</h1>
           <div class="read-sub" data-pagefind-ignore>
             <a href={url('/arsiv/')}>← Tüm arşive dön</a>
+            <div class="read-actions" id="read-actions" data-post-id={post.id}>
+              <button type="button" class="read-act-btn" id="btn-bookmark" aria-pressed="false">
+                <svg class="act-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path d="M3.5 2.25A1.25 1.25 0 0 1 4.75 1h6.5A1.25 1.25 0 0 1 12.5 2.25v12.1a.4.4 0 0 1-.64.32L8 11.75l-3.86 2.92a.4.4 0 0 1-.64-.32V2.25Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                </svg>
+                <span class="act-lbl">Yer imi</span>
+              </button>
+              <button type="button" class="read-act-btn" id="btn-read" aria-pressed="false">
+                <svg class="act-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.4" />
+                  <path d="M5.2 8.2 7.1 10.1 10.9 6.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="act-lbl">Okundu işaretle</span>
+              </button>
+              <button type="button" class="read-act-btn" id="btn-zen-quick" aria-pressed="false">
+                <span class="act-lbl">Zen</span>
+              </button>
+              <button
+                type="button"
+                class="read-act-btn prefs-inline-btn"
+                id="prefs-trigger"
+                popovertarget="reading-prefs"
+                aria-label="Okuma ve görünüm ayarları"
+                title="Okuma ayarları"
+              >
+                <span class="act-lbl">Aa Ayarlar</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="reading-prefs" popover="auto" class="prefs-popover" role="region" aria-label="Okuma ayarları" data-pagefind-ignore>
+            <div class="prefs-head">
+              <span class="prefs-title">Okuma Ayarları</span>
+              <button type="button" class="prefs-close" popovertarget="reading-prefs" popovertargetaction="hide" aria-label="Ayarları kapat">✕</button>
+            </div>
+
+            <div class="prefs-group">
+              <span class="prefs-label" id="lbl-font-size">Yazı Tipi Boyutu</span>
+              <div class="prefs-seg" role="group" aria-labelledby="lbl-font-size" data-pref-group="fontSize">
+                <button type="button" data-pref-value="sm" aria-pressed="false">Küçük</button>
+                <button type="button" data-pref-value="md" aria-pressed="true">Normal</button>
+                <button type="button" data-pref-value="lg" aria-pressed="false">Büyük</button>
+                <button type="button" data-pref-value="xl" aria-pressed="false">Çok</button>
+              </div>
+            </div>
+
+            <div class="prefs-group">
+              <span class="prefs-label" id="lbl-line-height">Satır Aralığı</span>
+              <div class="prefs-seg" role="group" aria-labelledby="lbl-line-height" data-pref-group="lineHeight">
+                <button type="button" data-pref-value="sm" aria-pressed="false">Sıkı</button>
+                <button type="button" data-pref-value="md" aria-pressed="true">Normal</button>
+                <button type="button" data-pref-value="lg" aria-pressed="false">Geniş</button>
+              </div>
+            </div>
+
+            <div class="prefs-group">
+              <span class="prefs-label" id="lbl-width">Okuma Sütunu Genişliği</span>
+              <div class="prefs-seg" role="group" aria-labelledby="lbl-width" data-pref-group="width">
+                <button type="button" data-pref-value="sm" aria-pressed="false">Dar</button>
+                <button type="button" data-pref-value="md" aria-pressed="true">Normal</button>
+                <button type="button" data-pref-value="lg" aria-pressed="false">Geniş</button>
+              </div>
+            </div>
+
+            <div class="prefs-toggles">
+              <label class="prefs-switch-row">
+                <span>
+                  <strong>Zen Modu</strong>
+                  <small>Menü ve yan panelleri gizler</small>
+                </span>
+                <input id="pref-zen" type="checkbox" switch />
+              </label>
+
+              <label class="prefs-switch-row">
+                <span>
+                  <strong>Odak Satırı</strong>
+                  <small>Aktif paragrafı öne çıkarır</small>
+                </span>
+                <input id="pref-focus-line" type="checkbox" switch />
+              </label>
+            </div>
+
+            <div class="prefs-foot">
+              <button type="button" class="prefs-reset" id="prefs-reset">Varsayılana sıfırla</button>
+              <span class="prefs-status" id="prefs-status" role="status" aria-live="polite"></span>
+            </div>
           </div>
         </header>
 
@@ -165,5 +254,229 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
     };
     addEventListener('scroll', updToc, { passive: true });
     updToc();
+
+    // Yer imi, Okundu durumu, Otomatik okundu işaretleme ve Hızlı Zen düğmesi
+    const actionsEl = document.getElementById('read-actions');
+    const postId = actionsEl ? actionsEl.dataset.postId : '';
+    const btnBm = document.getElementById('btn-bookmark');
+    const btnRead = document.getElementById('btn-read');
+    const btnZen = document.getElementById('btn-zen-quick');
+    const lib = window.__istihbarat;
+
+    if (lib && postId) {
+      let manualUnread = false;
+
+      const syncButtons = () => {
+        const bm = lib.isBookmarked(postId);
+        const rd = lib.isRead(postId);
+        const zn = document.documentElement.dataset.zen === 'true';
+
+        if (btnBm) {
+          btnBm.setAttribute('aria-pressed', bm ? 'true' : 'false');
+          btnBm.classList.toggle('on', bm);
+          const lbl = btnBm.querySelector('.act-lbl');
+          if (lbl) lbl.textContent = bm ? 'Yer iminde' : 'Yer imi';
+        }
+        if (btnRead) {
+          btnRead.setAttribute('aria-pressed', rd ? 'true' : 'false');
+          btnRead.classList.toggle('on', rd);
+          const lbl = btnRead.querySelector('.act-lbl');
+          if (lbl) lbl.textContent = rd ? 'Okundu' : 'Okundu işaretle';
+        }
+        if (btnZen) {
+          btnZen.setAttribute('aria-pressed', zn ? 'true' : 'false');
+          btnZen.classList.toggle('on', zn);
+        }
+      };
+
+      if (btnBm) {
+        btnBm.addEventListener('click', () => {
+          lib.toggleBookmark(postId);
+          syncButtons();
+        });
+      }
+      if (btnRead) {
+        btnRead.addEventListener('click', () => {
+          const next = lib.toggleRead(postId);
+          manualUnread = !next;
+          syncButtons();
+        });
+      }
+      if (btnZen) {
+        btnZen.addEventListener('click', () => {
+          const cur = document.documentElement.dataset.zen === 'true';
+          lib.setPref('zen', !cur);
+        });
+      }
+
+      // Okuma ayarları popover denetimleri
+      const syncPrefsUI = (prefs) => {
+        const cur = prefs || lib.getPrefs();
+        document.querySelectorAll('[data-pref-group]').forEach((group) => {
+          const key = group.getAttribute('data-pref-group');
+          const val = cur[key];
+          group.querySelectorAll('button[data-pref-value]').forEach((btn) => {
+            const on = btn.getAttribute('data-pref-value') === val;
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            btn.classList.toggle('on', on);
+          });
+        });
+        const zenEl = document.getElementById('pref-zen');
+        if (zenEl) zenEl.checked = cur.zen;
+        const focusEl = document.getElementById('pref-focus-line');
+        if (focusEl) focusEl.checked = cur.focusLine;
+      };
+
+      document.querySelectorAll('[data-pref-group]').forEach((group) => {
+        const key = group.getAttribute('data-pref-group');
+        group.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-pref-value]');
+          if (!btn) return;
+          lib.setPref(key, btn.getAttribute('data-pref-value'));
+        });
+      });
+
+      const zenInput = document.getElementById('pref-zen');
+      if (zenInput) zenInput.addEventListener('change', () => lib.setPref('zen', zenInput.checked));
+      const focusInput = document.getElementById('pref-focus-line');
+      if (focusInput) focusInput.addEventListener('change', () => lib.setPref('focusLine', focusInput.checked));
+
+      const resetBtn = document.getElementById('prefs-reset');
+      const statusEl = document.getElementById('prefs-status');
+      let statusTimer = null;
+      if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+          lib.resetPrefs();
+          if (statusEl) {
+            statusEl.textContent = 'Varsayılana sıfırlandı';
+            clearTimeout(statusTimer);
+            statusTimer = setTimeout(() => { statusEl.textContent = ''; }, 2400);
+          }
+        });
+      }
+
+      const zenExitBtn = document.getElementById('zen-exit-btn');
+      if (zenExitBtn) zenExitBtn.addEventListener('click', () => lib.setPref('zen', false));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.documentElement.dataset.zen === 'true') {
+          const pop = document.getElementById('reading-prefs');
+          if (pop && pop.matches(':popover-open')) return;
+          lib.setPref('zen', false);
+        }
+      });
+
+      const closeBtn = document.querySelector('.prefs-close');
+      const triggerBtn = document.getElementById('prefs-trigger');
+      if (closeBtn && triggerBtn) {
+        closeBtn.addEventListener('click', () => {
+          requestAnimationFrame(() => triggerBtn.focus());
+        });
+      }
+
+      // Makalenin %85'ine ulaşıldığında otomatik okundu işaretle
+      const checkAutoRead = () => {
+        if (manualUnread || lib.isRead(postId) || !article) return;
+        const rect = article.getBoundingClientRect();
+        const scrolledPast = window.innerHeight - rect.top;
+        const ratio = scrolledPast / Math.max(1, rect.height);
+        if (ratio >= 0.85) {
+          lib.setRead(postId, true);
+          syncButtons();
+        }
+      };
+      addEventListener('scroll', checkAutoRead, { passive: true });
+      window.addEventListener('istihbarat:library', syncButtons);
+      window.addEventListener('istihbarat:prefs', (e) => {
+        syncButtons();
+        syncPrefsUI(e.detail);
+      });
+      syncButtons();
+      syncPrefsUI(lib.getPrefs());
+    }
+
+    // Odak satırı (Focus Line) etkileşimi
+    if (article) {
+      const BLOCK_SEL = 'p, li, blockquote, pre, .table-wrap, h2, h3, h4';
+      let activeBlock = null;
+
+      const getBlocks = () => Array.from(article.querySelectorAll(BLOCK_SEL)).filter((el) => {
+        // İç içe bloklarda yalnızca doğrudan etkileşim kurulan en iç bloğu öne çıkar
+        return !el.matches('li') || !el.querySelector('p');
+      });
+
+      const setFocusBlock = (el) => {
+        if (activeBlock === el) return;
+        if (activeBlock) activeBlock.classList.remove('focus-active');
+        activeBlock = el;
+        if (activeBlock) activeBlock.classList.add('focus-active');
+      };
+
+      const focusNearestViewportBlock = () => {
+        if (document.documentElement.dataset.focusLine !== 'true') {
+          setFocusBlock(null);
+          return;
+        }
+        const blocks = getBlocks();
+        if (!blocks.length) return;
+        const targetY = window.innerHeight * 0.35;
+        let best = blocks[0];
+        let bestDist = Infinity;
+        for (const b of blocks) {
+          const r = b.getBoundingClientRect();
+          const mid = r.top + r.height / 2;
+          const d = Math.abs(mid - targetY);
+          if (d < bestDist) {
+            bestDist = d;
+            best = b;
+          }
+        }
+        setFocusBlock(best);
+      };
+
+      article.addEventListener('mouseover', (e) => {
+        if (document.documentElement.dataset.focusLine !== 'true') return;
+        const block = e.target.closest(BLOCK_SEL);
+        if (block && article.contains(block)) setFocusBlock(block);
+      });
+
+      article.addEventListener('click', (e) => {
+        if (document.documentElement.dataset.focusLine !== 'true') return;
+        const block = e.target.closest(BLOCK_SEL);
+        if (block && article.contains(block)) setFocusBlock(block);
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (document.documentElement.dataset.focusLine !== 'true') return;
+        if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        const blocks = getBlocks();
+        if (!blocks.length) return;
+        e.preventDefault();
+        const idx = activeBlock ? blocks.indexOf(activeBlock) : -1;
+        const nextIdx = e.key === 'ArrowDown'
+          ? Math.min(blocks.length - 1, idx + 1)
+          : Math.max(0, idx <= 0 ? 0 : idx - 1);
+        const next = blocks[nextIdx];
+        if (next) {
+          setFocusBlock(next);
+          next.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      });
+
+      window.addEventListener('istihbarat:prefs', focusNearestViewportBlock);
+      if (document.documentElement.dataset.focusLine === 'true') {
+        focusNearestViewportBlock();
+      }
+    }
+  </script>
+
+  <script type="module">
+    if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+      import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js');
+    }
+    if (!('switch' in HTMLInputElement.prototype)) {
+      import('https://esm.run/input-switch-polyfill');
+    }
   </script>
 </Base>

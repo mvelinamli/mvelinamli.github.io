@@ -5,6 +5,7 @@ import { url } from '../lib/posts';
 const {
   title = 'BM & Girişimcilik İstihbaratı',
   description = 'Bilgisayar mühendisliği ve girişimcilik üzerine günlük ve haftalık teknik istihbarat raporları.',
+  pageType = 'default',
 } = Astro.props;
 const path = Astro.url.pathname;
 const is = (s: string) => path.includes(s);
@@ -22,11 +23,137 @@ const isHome = path === url('/') || path === url('') + '/';
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <script is:inline>
-    const t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.dataset.theme = t;
+    (function () {
+      const PREFS_KEY = 'istihbarat:prefs';
+      const READ_KEY = 'istihbarat:read';
+      const BM_KEY = 'istihbarat:bookmarks';
+      const DEFAULTS = {
+        fontSize: 'md',
+        lineHeight: 'md',
+        width: 'md',
+        zen: false,
+        focusLine: false,
+      };
+
+      const readJson = (key, fallback) => {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      };
+
+      const writeJson = (key, val) => {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch {}
+      };
+
+      const getPrefs = () => {
+        const stored = readJson(PREFS_KEY, {});
+        return {
+          fontSize: ['sm', 'md', 'lg', 'xl'].includes(stored.fontSize) ? stored.fontSize : DEFAULTS.fontSize,
+          lineHeight: ['sm', 'md', 'lg'].includes(stored.lineHeight) ? stored.lineHeight : DEFAULTS.lineHeight,
+          width: ['sm', 'md', 'lg'].includes(stored.width) ? stored.width : DEFAULTS.width,
+          zen: Boolean(stored.zen),
+          focusLine: Boolean(stored.focusLine),
+        };
+      };
+
+      const applyPrefs = (prefs) => {
+        const root = document.documentElement;
+        root.dataset.fontSize = prefs.fontSize;
+        root.dataset.lineHeight = prefs.lineHeight;
+        root.dataset.width = prefs.width;
+        root.dataset.zen = prefs.zen ? 'true' : 'false';
+        root.dataset.focusLine = prefs.focusLine ? 'true' : 'false';
+        window.dispatchEvent(new CustomEvent('istihbarat:prefs', { detail: prefs }));
+      };
+
+      const setPref = (key, value) => {
+        const next = { ...getPrefs(), [key]: value };
+        writeJson(PREFS_KEY, next);
+        applyPrefs(next);
+        return next;
+      };
+
+      const resetPrefs = () => {
+        try {
+          localStorage.removeItem(PREFS_KEY);
+          localStorage.removeItem('theme');
+        } catch {}
+        const sysTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = sysTheme;
+        applyPrefs({ ...DEFAULTS });
+      };
+
+      const getSet = (key) => {
+        const arr = readJson(key, []);
+        return new Set(Array.isArray(arr) ? arr.map(String) : []);
+      };
+
+      const saveSet = (key, set) => {
+        writeJson(key, Array.from(set));
+        window.dispatchEvent(new CustomEvent('istihbarat:library'));
+      };
+
+      // İlk boyamadan önce tema ve okuma tercihlerini uygula (FOUC önleme)
+      const root = document.documentElement;
+      const t = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.dataset.theme = t;
+      const initialPrefs = getPrefs();
+      root.dataset.fontSize = initialPrefs.fontSize;
+      root.dataset.lineHeight = initialPrefs.lineHeight;
+      root.dataset.width = initialPrefs.width;
+      root.dataset.zen = initialPrefs.zen ? 'true' : 'false';
+      root.dataset.focusLine = initialPrefs.focusLine ? 'true' : 'false';
+
+      window.__istihbarat = {
+        getPrefs,
+        setPref,
+        resetPrefs,
+        getRead: () => getSet(READ_KEY),
+        isRead: (id) => getSet(READ_KEY).has(String(id)),
+        setRead: (id, flag) => {
+          const s = getSet(READ_KEY);
+          if (flag) s.add(String(id));
+          else s.delete(String(id));
+          saveSet(READ_KEY, s);
+          return flag;
+        },
+        toggleRead: (id) => {
+          const s = getSet(READ_KEY);
+          const key = String(id);
+          const next = !s.has(key);
+          if (next) s.add(key);
+          else s.delete(key);
+          saveSet(READ_KEY, s);
+          return next;
+        },
+        getBookmarks: () => getSet(BM_KEY),
+        isBookmarked: (id) => getSet(BM_KEY).has(String(id)),
+        toggleBookmark: (id) => {
+          const s = getSet(BM_KEY);
+          const key = String(id);
+          const next = !s.has(key);
+          if (next) s.add(key);
+          else s.delete(key);
+          saveSet(BM_KEY, s);
+          return next;
+        },
+      };
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === PREFS_KEY) applyPrefs(getPrefs());
+        if (e.key === READ_KEY || e.key === BM_KEY) {
+          window.dispatchEvent(new CustomEvent('istihbarat:library'));
+        }
+      });
+    })();
   </script>
 </head>
-<body>
+<body data-page={pageType}>
   <a class="skip-link" href="#main-content">İçeriğe geç</a>
   <header class="topbar">
     <div class="topbar-inner">
@@ -55,11 +182,14 @@ const isHome = path === url('/') || path === url('') + '/';
   </footer>
 
   <script is:inline>
-    document.getElementById('theme').onclick = () => {
-      const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = n;
-      localStorage.setItem('theme', n);
-    };
+    const themeBtn = document.getElementById('theme');
+    if (themeBtn) {
+      themeBtn.onclick = () => {
+        const n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = n;
+        try { localStorage.setItem('theme', n); } catch {}
+      };
+    }
   </script>
 </body>
 </html>
