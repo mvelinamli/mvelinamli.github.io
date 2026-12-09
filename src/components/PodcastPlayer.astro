@@ -10,7 +10,7 @@ interface Props {
 
 const { postId, title, audio } = Astro.props;
 const audioSrc = /^https?:\/\//i.test(audio.url) ? audio.url : url(audio.url);
-const hostsLabel = audio.hosts?.length ? audio.hosts.join(' & ') : 'Emel & Ahmet';
+const hostsLabel = audio.hosts?.length ? audio.hosts.join(' & ') : 'NotebookLM';
 const durationLabel = fmtDuration(audio.duration);
 const sourcesLabel = audio.sourcesUsed && audio.sourcesUsed > 0 ? `${audio.sourcesUsed} birincil kaynak` : '';
 ---

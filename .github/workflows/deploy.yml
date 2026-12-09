@@ -7,7 +7,7 @@ on:
     - cron: '35 6,10,15 * * *'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 concurrency:
@@ -29,18 +29,10 @@ jobs:
         run: npm run sync
       - name: docx → Markdown
         run: npm run import
-      - name: Podcast ses araçlarını hazırla (edge-tts & ffmpeg)
-        run: |
-          python3 -m pip install --quiet --upgrade edge-tts
-          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - name: Otonom podcast özetlerini üret ve senkronize et
+      - name: Podcast manifestini senkronize et
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GOOGLE_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AUDIO_DAILY_CUTOFF: ${{ vars.AUDIO_DAILY_CUTOFF || '2026-12-09' }}
-          AUDIO_MAX_PER_RUN: ${{ vars.AUDIO_MAX_PER_RUN || '3' }}
-          AUDIO_MAX_SOURCES: ${{ vars.AUDIO_MAX_SOURCES || '6' }}
-        run: npm run podcast
+        run: npm run sync-audio
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }

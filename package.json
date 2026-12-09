@@ -8,7 +8,7 @@
     "preview": "astro preview",
     "sync": "node scripts/sync-drive.mjs",
     "import": "node scripts/import-docx.mjs",
-    "podcast": "node scripts/generate-podcasts.mjs"
+    "sync-audio": "node scripts/sync-audio-manifest.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
