@@ -1,0 +1,102 @@
+[
+  {
+    "id": "chrome-devtools-protocol",
+    "term": "Chrome DevTools Protocol",
+    "aliases": [
+      "CDP"
+    ],
+    "summary": "Harici araçların ve otomasyon yazılımlarının Chromium tabanlı tarayıcıları uzaktan incelemesine, hata ayıklamasına ve performans izlerini kaydetmesine olanak tanıyan iletişim protokolü."
+  },
+  {
+    "id": "cvss",
+    "term": "CVSS",
+    "aliases": [
+      "Common Vulnerability Scoring System"
+    ],
+    "summary": "Yazılım güvenlik açıklarının teknik ciddiyetini 0 ile 10 arasında standart bir puanla derecelendiren küresel değerlendirme çerçevesi."
+  },
+  {
+    "id": "dolayli-prompt-enjeksiyonu",
+    "term": "Dolaylı Prompt Enjeksiyonu",
+    "aliases": [
+      "Indirect Prompt Injection",
+      "IDPI"
+    ],
+    "summary": "Bir yapay zekâ ajanının okuduğu harici web sayfası, belge veya e-posta içine gizlenen kötü amaçlı yönergelerin, model tarafından güvenilir kullanıcı talimatı sanılarak yürütülmesi saldırısı."
+  },
+  {
+    "id": "egress-proxy",
+    "term": "Egress Proxy",
+    "aliases": [
+      "Dışa Giden Trafik Vekil Sunucusu"
+    ],
+    "summary": "İç ağdaki uygulama, kullanıcı veya yapay zekâ ajanlarından dış internete çıkan tüm istekleri denetleyen, filtreleyen ve yetkisiz veri çıkışını engelleyen ağ geçidi."
+  },
+  {
+    "id": "kuantum-islem-birimi",
+    "term": "Kuantum İşlem Birimi",
+    "aliases": [
+      "QPU",
+      "Quantum Processing Unit"
+    ],
+    "summary": "Klasik bitler yerine süperpozisyon ve dolanıklık özelliklerine sahip kübitlerle hesaplama yapan kuantum bilgisayar işlemcisi."
+  },
+  {
+    "id": "lgpl-30-only",
+    "term": "LGPL-3.0-only",
+    "aliases": [
+      "GNU Lesser General Public License v3.0"
+    ],
+    "summary": "Kütüphane kodunda yapılan değişikliklerin açık kaynak paylaşılmasını zorunlu kılan ancak kütüphaneyi dinamik olarak bağlayan harici yazılımların kapalı kaynak kalmasına izin veren açık kaynak yazılım lisansı."
+  },
+  {
+    "id": "model-context-protocol",
+    "term": "Model Context Protocol",
+    "aliases": [
+      "MCP"
+    ],
+    "summary": "Büyük dil modellerinin ve yapay zekâ ajanlarının harici araçlara, veri tabanlarına ve uygulamalara standart bir arayüz üzerinden güvenli biçimde bağlanmasını sağlayan açık protokol."
+  },
+  {
+    "id": "olay-gudumlu-mimari",
+    "term": "Olay Güdümlü Mimari",
+    "aliases": [
+      "Event-Driven Architecture"
+    ],
+    "summary": "Sistem bileşenlerinin doğrudan birbirini çağırmak yerine üretilen olaylar (mesajlar, fiyat güncellemeleri, durum değişimleri) üzerinden asenkron ve deterministik biçimde haberleştiği yazılım tasarımı."
+  },
+  {
+    "id": "ozyinelemeli-kendini-gelistirme",
+    "term": "Özyinelemeli Kendini Geliştirme",
+    "aliases": [
+      "Recursive Self-Improvement",
+      "RSI"
+    ],
+    "summary": "Bir yapay zekâ sisteminin insan müdahalesi olmadan kendi kodunu, mimarisini veya eğitim sürecini analiz edip sürekli daha yetkin sürümler üretebilmesi durumu."
+  },
+  {
+    "id": "poc",
+    "term": "PoC",
+    "aliases": [
+      "Proof of Concept",
+      "Kavram Kanıtlama"
+    ],
+    "summary": "Bir teknik fikrin veya ürün mimarisinin tam ölçekli geliştirilmeden önce gerçek dünyada uygulanabilir olduğunu göstermek için hazırlanan küçük çaplı prototip çalışma."
+  },
+  {
+    "id": "reverse-proxy",
+    "term": "Reverse Proxy",
+    "aliases": [
+      "Ters Vekil Sunucu"
+    ],
+    "summary": "Dışarıdan gelen istekleri doğrudan arka uç sunucularına ulaştırmadan önce karşılayan, kimlik doğrulama, veri maskeleme ve güvenlik politikalarını uygulayan ara sunucu."
+  },
+  {
+    "id": "sandbox",
+    "term": "Sandbox",
+    "aliases": [
+      "Korumalı Çalıştırma Ortamı"
+    ],
+    "summary": "Şüpheli veya otonom çalışan kodun ana işletim sistemine, dosyalara ve ağa zarar vermesini önlemek için izole edilerek çalıştırıldığı kısıtlı alan."
+  }
+]

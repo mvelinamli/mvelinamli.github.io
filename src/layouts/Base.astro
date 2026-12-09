@@ -33,6 +33,7 @@ const isHome = path === url('/') || path === url('') + '/';
         width: 'md',
         zen: false,
         focusLine: false,
+        glossary: true,
       };
 
       const readJson = (key, fallback) => {
@@ -58,6 +59,7 @@ const isHome = path === url('/') || path === url('') + '/';
           width: ['sm', 'md', 'lg'].includes(stored.width) ? stored.width : DEFAULTS.width,
           zen: Boolean(stored.zen),
           focusLine: Boolean(stored.focusLine),
+          glossary: stored.glossary === undefined ? DEFAULTS.glossary : Boolean(stored.glossary),
         };
       };
 
@@ -68,6 +70,7 @@ const isHome = path === url('/') || path === url('') + '/';
         root.dataset.width = prefs.width;
         root.dataset.zen = prefs.zen ? 'true' : 'false';
         root.dataset.focusLine = prefs.focusLine ? 'true' : 'false';
+        root.dataset.glossary = prefs.glossary ? 'true' : 'false';
         window.dispatchEvent(new CustomEvent('istihbarat:prefs', { detail: prefs }));
       };
 
@@ -108,6 +111,7 @@ const isHome = path === url('/') || path === url('') + '/';
       root.dataset.width = initialPrefs.width;
       root.dataset.zen = initialPrefs.zen ? 'true' : 'false';
       root.dataset.focusLine = initialPrefs.focusLine ? 'true' : 'false';
+      root.dataset.glossary = initialPrefs.glossary ? 'true' : 'false';
 
       window.__istihbarat = {
         getPrefs,

@@ -3,6 +3,8 @@
 //  - Bozuk GFM tablo hücrelerini tek satıra normalize eder.
 //  - "Kişisel Adaptasyon" bölümlerini tespit edip private-review/ klasörüne ayırır;
 //    private-review/approved.json içinde onaylanmadıkça herkese açık yayına eklemez.
+//  - "Terimler Sözlüğü" bölümünü ayrıştırıp src/data/glossary.json içine birleştirir ve
+//    yayınlanacak rapor gövdesinden kaldırır.
 import fs from 'node:fs';
 import path from 'node:path';
 import mammoth from 'mammoth';
@@ -14,9 +16,11 @@ const INBOX = 'inbox';
 const OUT = 'src/content/posts';
 const PRIVATE_DIR = 'private-review';
 const APPROVED_FILE = path.join(PRIVATE_DIR, 'approved.json');
+const GLOSSARY_FILE = 'src/data/glossary.json';
 
 fs.mkdirSync(OUT, { recursive: true });
 fs.mkdirSync(PRIVATE_DIR, { recursive: true });
+fs.mkdirSync(path.dirname(GLOSSARY_FILE), { recursive: true });
 
 const approvedSlugs = new Set(
   fs.existsSync(APPROVED_FILE) ? JSON.parse(fs.readFileSync(APPROVED_FILE, 'utf8')) : []
@@ -128,6 +132,81 @@ function guardPrivateSection(md, slug, isApproved) {
   return { publicMd: kept, hasPrivateSection: true };
 }
 
+/** Extract "Terimler Sözlüğü" section into structured entries and strip it from the published post. */
+function extractGlossarySection(md) {
+  const lines = md.split(/\r?\n/);
+  const startIdx = lines.findIndex((l) => /^#{1,4}\s+(?:[A-Z]\.\s*)?Terimler\s+Sözlüğü(?=$|\s|[:—–-])/i.test(l));
+  if (startIdx === -1) return { publicMd: md, entries: [] };
+
+  const startLevel = (lines[startIdx].match(/^(#+)/) || ['', '##'])[1].length;
+  let endIdx = lines.length;
+  for (let i = startIdx + 1; i < lines.length; i++) {
+    const m = lines[i].match(/^(#{1,3})\s+/);
+    if (m && m[1].length <= startLevel) {
+      endIdx = i;
+      break;
+    }
+  }
+
+  const sectionLines = lines.slice(startIdx + 1, endIdx);
+  const entries = [];
+  for (const rawLine of sectionLines) {
+    const line = rawLine.trim();
+    if (!/^[-*+]\s+/.test(line)) continue;
+    const content = line.replace(/^[-*+]\s+/, '').replace(/\\([.*_`#()[\]-])/g, '$1');
+
+    // Biçim: **Terim** (Eş Anlamlı 1 / Eş Anlamlı 2): Açıklama  veya  **Terim**: Açıklama
+    const m = content.match(/^\*\*(.+?)\*\*\s*(?:\(([^)]+)\))?\s*:\s*(.+)$/);
+    if (!m) continue;
+
+    const term = m[1].replace(/^`|`$/g, '').trim();
+    const aliasRaw = m[2] ? m[2].trim() : '';
+    const summary = m[3].trim();
+    if (!term || !summary) continue;
+
+    const aliases = aliasRaw
+      ? aliasRaw
+          .split(/\s*(?:\/|,|;)\s*/)
+          .map((a) => a.replace(/^`|`$/g, '').trim())
+          .filter((a) => a && a.toLocaleLowerCase('tr-TR') !== term.toLocaleLowerCase('tr-TR'))
+      : [];
+
+    const id = slugify(term);
+    if (!id) continue;
+    entries.push({ id, term, aliases, summary });
+  }
+
+  // Bölümün hemen öncesindeki yalnız yatay çizgiyi (---) de temizle
+  let cutStart = startIdx;
+  while (cutStart > 0 && lines[cutStart - 1].trim() === '') cutStart--;
+  if (cutStart > 0 && /^-{3,}$|^\*{3,}$|^_{3,}$/.test(lines[cutStart - 1].trim())) {
+    cutStart--;
+  }
+
+  const kept = [...lines.slice(0, cutStart), ...lines.slice(endIdx)]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return { publicMd: kept, entries };
+}
+
+function loadGlossary() {
+  if (!fs.existsSync(GLOSSARY_FILE)) return new Map();
+  try {
+    const arr = JSON.parse(fs.readFileSync(GLOSSARY_FILE, 'utf8'));
+    if (!Array.isArray(arr)) return new Map();
+    return new Map(arr.filter((e) => e && e.id && e.term && e.summary).map((e) => [e.id, e]));
+  } catch {
+    return new Map();
+  }
+}
+
+function saveGlossary(map) {
+  const sorted = Array.from(map.values()).sort((a, b) => a.term.localeCompare(b.term, 'tr-TR'));
+  fs.writeFileSync(GLOSSARY_FILE, JSON.stringify(sorted, null, 2) + '\n');
+}
+
 function buildTitle(meta, md, base, date, type) {
   if (meta.title && !/^A\.\s*Günün Özeti$/i.test(meta.title)) return meta.title;
   const subTitle = md.match(/^(?:Günlük|Haftalık)\s+BM\s+ve\s+Girişimcilik[^\n]+/m);
@@ -152,7 +231,10 @@ const isSupported = (f) => /\.(docx|md|markdown|pdf)$/i.test(f) && !f.startsWith
 const files = fs.existsSync(INBOX) ? fs.readdirSync(INBOX).filter(isSupported).sort() : [];
 if (!files.length) console.log('inbox/ içinde .md, .docx veya .pdf bulunamadı.');
 
+const glossaryMap = loadGlossary();
 let privateCount = 0;
+let glossaryAdded = 0;
+let glossaryUpdated = 0;
 for (const file of files) {
   const full = path.join(INBOX, file);
   const ext = path.extname(file).toLowerCase();
@@ -199,6 +281,31 @@ for (const file of files) {
   md = publicMd;
   if (hasPrivateSection && !isApproved) privateCount++;
 
+  const { publicMd: withoutGlossary, entries: glossaryEntries } = extractGlossarySection(md);
+  md = withoutGlossary;
+  for (const entry of glossaryEntries) {
+    const existing = glossaryMap.get(entry.id);
+    if (!existing) {
+      glossaryMap.set(entry.id, entry);
+      glossaryAdded++;
+    } else if (!existing.manual) {
+      const mergedAliases = Array.from(
+        new Set([...(existing.aliases || []), ...entry.aliases])
+      );
+      const changed =
+        mergedAliases.length !== (existing.aliases || []).length ||
+        (entry.summary && entry.summary !== existing.summary);
+      if (changed) {
+        glossaryMap.set(entry.id, {
+          ...existing,
+          aliases: mergedAliases,
+          summary: entry.summary || existing.summary,
+        });
+        glossaryUpdated++;
+      }
+    }
+  }
+
   const plain = md
     .replace(/\\([.*_`#()[\]-])/g, '$1')
     .replace(/[#*_`>\[\]()-]/g, '');
@@ -214,7 +321,14 @@ for (const file of files) {
     (hasPrivateSection ? `\nhasPrivateSection: true` : '') +
     `\n---\n\n`;
   fs.writeFileSync(path.join(OUT, `${slug}.md`), fm + md + '\n');
-  console.log(`✓ ${file} → ${slug}.md (${type})${hasPrivateSection && !isApproved ? ' [özel bölüm korundu]' : ''}`);
+  console.log(
+    `✓ ${file} → ${slug}.md (${type})${hasPrivateSection && !isApproved ? ' [özel bölüm korundu]' : ''}${glossaryEntries.length ? ` [+${glossaryEntries.length} terim]` : ''}`
+  );
+}
+
+if (glossaryAdded > 0 || glossaryUpdated > 0) {
+  saveGlossary(glossaryMap);
+  console.log(`\n📚 Sözlük güncellendi: ${glossaryAdded} yeni, ${glossaryUpdated} güncel (toplam ${glossaryMap.size} terim → ${GLOSSARY_FILE}).`);
 }
 
 if (privateCount > 0) {

@@ -10,6 +10,7 @@
     "import": "node scripts/import-docx.mjs"
   },
   "dependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
     "@astrojs/rss": "^4.0.19",
     "astro": "^7.4.4",
     "google-auth-library": "^11.3.2",

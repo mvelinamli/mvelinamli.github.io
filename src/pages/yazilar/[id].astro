@@ -122,6 +122,14 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
                 </span>
                 <input id="pref-focus-line" type="checkbox" switch />
               </label>
+
+              <label class="prefs-switch-row">
+                <span>
+                  <strong>Terim Açıklamaları</strong>
+                  <small>Teknik terimlerde önizleme kartı gösterir</small>
+                </span>
+                <input id="pref-glossary" type="checkbox" switch />
+              </label>
             </div>
 
             <div class="prefs-foot">
@@ -325,6 +333,8 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
         if (zenEl) zenEl.checked = cur.zen;
         const focusEl = document.getElementById('pref-focus-line');
         if (focusEl) focusEl.checked = cur.focusLine;
+        const glossaryEl = document.getElementById('pref-glossary');
+        if (glossaryEl) glossaryEl.checked = cur.glossary;
       };
 
       document.querySelectorAll('[data-pref-group]').forEach((group) => {
@@ -340,6 +350,8 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
       if (zenInput) zenInput.addEventListener('change', () => lib.setPref('zen', zenInput.checked));
       const focusInput = document.getElementById('pref-focus-line');
       if (focusInput) focusInput.addEventListener('change', () => lib.setPref('focusLine', focusInput.checked));
+      const glossaryInput = document.getElementById('pref-glossary');
+      if (glossaryInput) glossaryInput.addEventListener('change', () => lib.setPref('glossary', glossaryInput.checked));
 
       const resetBtn = document.getElementById('prefs-reset');
       const statusEl = document.getElementById('prefs-status');
@@ -469,11 +481,39 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
         focusNearestViewportBlock();
       }
     }
+    // Terim açıklamaları: aria-expanded senkronizasyonu ve popover="hint" geri dönüşü
+    (function () {
+      const probe = document.createElement('div');
+      probe.setAttribute('popover', 'hint');
+      const supportsHint = 'popover' in probe && probe.popover === 'hint';
+
+      if (!supportsHint) {
+        document.addEventListener('beforetoggle', (e) => {
+          const target = e.target;
+          if (!(target instanceof HTMLElement) || !target.classList.contains('term-card')) return;
+          if (e.newState === 'open' && target.getAttribute('popover') === 'hint') {
+            target.setAttribute('popover', 'auto');
+          }
+        }, true);
+      }
+
+      document.addEventListener('toggle', (e) => {
+        const target = e.target;
+        if (!(target instanceof HTMLElement) || !target.classList.contains('term-card') || !target.id) return;
+        const expanded = e.newState === 'open' ? 'true' : 'false';
+        document.querySelectorAll(`.term-ref[interestfor="${CSS.escape(target.id)}"]`).forEach((btn) => {
+          btn.setAttribute('aria-expanded', expanded);
+        });
+      }, true);
+    })();
   </script>
 
   <script type="module">
     if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
       import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js');
+    }
+    if (!('interestForElement' in HTMLButtonElement.prototype)) {
+      import('https://unpkg.com/interestfor@latest');
     }
     if (!('switch' in HTMLInputElement.prototype)) {
       import('https://esm.run/input-switch-polyfill');

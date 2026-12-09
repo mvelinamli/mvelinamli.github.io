@@ -967,3 +967,144 @@ input[type='checkbox'][switch]:focus-visible {
   color: var(--ev-dev);
   font-weight: 600;
 }
+
+/* Terim Açıklamaları (Wikipedia tarzı önizleme kartı) */
+.term-ref {
+  display: inline;
+  padding: 0 0.04em;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  border-radius: 3px;
+  --interest-delay-start: 0.22s;
+  interest-delay-start: var(--interest-delay-start);
+  --interest-delay-end: 0.15s;
+  interest-delay-end: var(--interest-delay-end);
+  transition: background-color 0.14s ease, color 0.14s ease, text-decoration-color 0.14s ease;
+}
+
+.term-ref:hover,
+.term-ref:is(:interest-source, .interest-source),
+.term-ref[aria-expanded='true'] {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+[data-glossary='false'] .term-ref {
+  text-decoration: none;
+  cursor: text;
+  pointer-events: none;
+  background: transparent;
+  color: inherit;
+}
+
+[data-glossary='false'] .term-card {
+  display: none !important;
+}
+
+@supports not selector(:popover-open) {
+  [popover].term-card:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+[popover].term-card {
+  width: min(22.5rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-top: 2.5px solid var(--accent);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+  font: 400 0.88rem/1.55 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  text-align: left;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+[popover].term-card:is(:popover-open, .\:popover-open) {
+  display: block;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  [popover].term-card:popover-open {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [popover].term-card {
+    transition: opacity, transform, display, overlay;
+    transition-duration: 0.18s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@supports (position-area: block-end) {
+  [popover].term-card {
+    inset: auto;
+    margin: 0.45rem 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  [popover].term-card {
+    position: fixed;
+    inset: auto 0.75rem 0.75rem 0.75rem;
+    width: auto;
+    max-width: 28rem;
+    margin: 0 auto;
+  }
+}
+
+.term-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin-bottom: 0.42rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.term-card-title {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--fg);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.term-card-aliases {
+  display: block;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.term-card-body {
+  display: block;
+  color: var(--fg);
+  font-size: 0.86rem;
+  line-height: 1.56;
+}
