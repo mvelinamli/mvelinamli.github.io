@@ -1,0 +1,240 @@
+---
+import { url } from '../lib/posts';
+import { fmtDuration, type AudioMeta } from '../lib/audio';
+
+interface Props {
+  postId: string;
+  title: string;
+  audio: AudioMeta;
+}
+
+const { postId, title, audio } = Astro.props;
+const audioSrc = /^https?:\/\//i.test(audio.url) ? audio.url : url(audio.url);
+const hostsLabel = audio.hosts?.length ? audio.hosts.join(' & ') : 'Emel & Ahmet';
+const durationLabel = fmtDuration(audio.duration);
+const sourcesLabel = audio.sourcesUsed && audio.sourcesUsed > 0 ? `${audio.sourcesUsed} birincil kaynak` : '';
+---
+
+<section
+  class="podcast-card"
+  aria-label="Rapor podcast özeti"
+  data-pagefind-ignore
+  data-podcast-player
+  data-post-id={postId}
+>
+  <div class="podcast-top">
+    <div class="podcast-meta">
+      <span class="podcast-kicker">Podcast Özeti</span>
+      <span class="podcast-sep" aria-hidden="true">·</span>
+      <span>{hostsLabel}</span>
+      {sourcesLabel && (
+        <>
+          <span class="podcast-sep" aria-hidden="true">·</span>
+          <span>{sourcesLabel}</span>
+        </>
+      )}
+    </div>
+    <a class="podcast-dl" href={audioSrc} download={`${postId}.mp3`} title="MP3 olarak indir">
+      MP3
+    </a>
+  </div>
+
+  <div class="podcast-controls">
+    <button
+      type="button"
+      class="podcast-play"
+      data-role="play"
+      aria-label={`${title} podcast özetini oynat`}
+      aria-pressed="false"
+    >
+      <svg class="ico-play" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M4.2 2.7a.7.7 0 0 1 1.05-.6l8.1 5.3a.7.7 0 0 1 0 1.2l-8.1 5.3a.7.7 0 0 1-1.05-.6V2.7Z" fill="currentColor" />
+      </svg>
+      <svg class="ico-pause" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" hidden>
+        <rect x="3.5" y="2.5" width="3.2" height="11" rx="1" fill="currentColor" />
+        <rect x="9.3" y="2.5" width="3.2" height="11" rx="1" fill="currentColor" />
+      </svg>
+    </button>
+
+    <div class="podcast-skip-group">
+      <button type="button" class="podcast-mini-btn" data-role="back" aria-label="15 saniye geri al" title="15 sn geri">
+        -15s
+      </button>
+      <button type="button" class="podcast-mini-btn" data-role="fwd" aria-label="15 saniye ileri al" title="15 sn ileri">
+        +15s
+      </button>
+    </div>
+
+    <div class="podcast-timeline">
+      <span class="podcast-time" data-role="cur">0:00</span>
+      <input
+        type="range"
+        class="podcast-range"
+        data-role="seek"
+        min="0"
+        max={audio.duration ? Math.round(audio.duration) : 100}
+        step="1"
+        value="0"
+        aria-label="Podcast zaman çizelgesi"
+      />
+      <span class="podcast-time" data-role="dur">{durationLabel || '--:--'}</span>
+    </div>
+
+    <button type="button" class="podcast-speed" data-role="speed" aria-label="Oynatma hızı" title="Oynatma hızını değiştir">
+      1x
+    </button>
+  </div>
+
+  <p class="podcast-status" data-role="status" role="status" aria-live="polite" hidden></p>
+
+  <audio preload="metadata" src={audioSrc} data-role="audio"></audio>
+</section>
+
+<script is:inline>
+  (function () {
+    const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
+    const fmt = (sec) => {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const t = Math.floor(sec);
+      const m = Math.floor(t / 60);
+      const s = t % 60;
+      return m + ':' + String(s).padStart(2, '0');
+    };
+
+    document.querySelectorAll('[data-podcast-player]').forEach((root) => {
+      if (root.dataset.bound === 'true') return;
+      root.dataset.bound = 'true';
+
+      const postId = root.dataset.postId || '';
+      const audio = root.querySelector('[data-role="audio"]');
+      const btnPlay = root.querySelector('[data-role="play"]');
+      const icoPlay = root.querySelector('.ico-play');
+      const icoPause = root.querySelector('.ico-pause');
+      const btnBack = root.querySelector('[data-role="back"]');
+      const btnFwd = root.querySelector('[data-role="fwd"]');
+      const range = root.querySelector('[data-role="seek"]');
+      const curEl = root.querySelector('[data-role="cur"]');
+      const durEl = root.querySelector('[data-role="dur"]');
+      const btnSpeed = root.querySelector('[data-role="speed"]');
+      const statusEl = root.querySelector('[data-role="status"]');
+      if (!audio || !btnPlay || !range) return;
+
+      const posKey = 'istihbarat:audio-pos:' + postId;
+      const speedKey = 'istihbarat:audio-speed';
+
+      let savedSpeed = 1;
+      try {
+        const s = Number(localStorage.getItem(speedKey));
+        if (SPEEDS.includes(s)) savedSpeed = s;
+      } catch {}
+      audio.playbackRate = savedSpeed;
+      if (btnSpeed) btnSpeed.textContent = savedSpeed + 'x';
+
+      const syncPlayUI = () => {
+        const playing = !audio.paused && !audio.ended;
+        btnPlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
+        root.classList.toggle('is-playing', playing);
+        if (icoPlay) icoPlay.hidden = playing;
+        if (icoPause) icoPause.hidden = !playing;
+      };
+
+      const syncProgress = () => {
+        const cur = audio.currentTime || 0;
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : Number(range.max) || 0;
+        if (curEl) curEl.textContent = fmt(cur);
+        if (dur > 0) {
+          range.max = String(Math.floor(dur));
+          range.value = String(Math.min(Math.floor(dur), Math.floor(cur)));
+          if (durEl) durEl.textContent = fmt(dur);
+        }
+      };
+
+      audio.addEventListener('loadedmetadata', () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          range.max = String(Math.floor(audio.duration));
+          if (durEl) durEl.textContent = fmt(audio.duration);
+          try {
+            const savedPos = Number(localStorage.getItem(posKey));
+            if (Number.isFinite(savedPos) && savedPos > 5 && savedPos < audio.duration - 10) {
+              audio.currentTime = savedPos;
+            }
+          } catch {}
+        }
+        syncProgress();
+      });
+
+      let lastSaved = 0;
+      audio.addEventListener('timeupdate', () => {
+        syncProgress();
+        const now = Math.floor(audio.currentTime);
+        if (Math.abs(now - lastSaved) >= 5) {
+          lastSaved = now;
+          try { localStorage.setItem(posKey, String(now)); } catch {}
+        }
+      });
+
+      audio.addEventListener('play', syncPlayUI);
+      audio.addEventListener('pause', syncPlayUI);
+      audio.addEventListener('ended', () => {
+        syncPlayUI();
+        try { localStorage.removeItem(posKey); } catch {}
+      });
+      audio.addEventListener('error', () => {
+        if (statusEl) {
+          statusEl.textContent = 'Ses dosyası yüklenemedi. Lütfen bağlantınızı kontrol edin.';
+          statusEl.hidden = false;
+        }
+        syncPlayUI();
+      });
+
+      btnPlay.addEventListener('click', () => {
+        if (statusEl) statusEl.hidden = true;
+        if (audio.paused) {
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              if (statusEl) {
+                statusEl.textContent = 'Tarayıcı ses oynatmayı engelledi; tekrar tıklayın.';
+                statusEl.hidden = false;
+              }
+            });
+          }
+        } else {
+          audio.pause();
+        }
+      });
+
+      if (btnBack) {
+        btnBack.addEventListener('click', () => {
+          audio.currentTime = Math.max(0, (audio.currentTime || 0) - 15);
+          syncProgress();
+        });
+      }
+      if (btnFwd) {
+        btnFwd.addEventListener('click', () => {
+          const max = Number.isFinite(audio.duration) ? audio.duration : (audio.currentTime || 0) + 15;
+          audio.currentTime = Math.min(max, (audio.currentTime || 0) + 15);
+          syncProgress();
+        });
+      }
+
+      range.addEventListener('input', () => {
+        const next = Number(range.value);
+        if (Number.isFinite(next)) {
+          audio.currentTime = next;
+          if (curEl) curEl.textContent = fmt(next);
+        }
+      });
+
+      if (btnSpeed) {
+        btnSpeed.addEventListener('click', () => {
+          const idx = SPEEDS.indexOf(audio.playbackRate);
+          const next = SPEEDS[(idx + 1) % SPEEDS.length];
+          audio.playbackRate = next;
+          btnSpeed.textContent = next + 'x';
+          try { localStorage.setItem(speedKey, String(next)); } catch {}
+        });
+      }
+    });
+  })();
+</script>

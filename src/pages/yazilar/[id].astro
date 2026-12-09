@@ -1,6 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
+import PodcastPlayer from '../../components/PodcastPlayer.astro';
 import { getPosts, url, fmtDate, readingMinutes, typeLabel } from '../../lib/posts';
+import { getPostAudio } from '../../lib/audio';
 import { render } from 'astro:content';
 
 export async function getStaticPaths() {
@@ -19,6 +21,7 @@ const { post, newer, older } = Astro.props;
 const { Content, headings } = await render(post);
 const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
+const audio = getPostAudio(post.id);
 ---
 <Base title={`${post.data.title} — İstihbarat Arşivi`} description={post.data.description} pageType="report">
   <div class="progress" id="progress" aria-hidden="true"></div>
@@ -138,6 +141,8 @@ const wordCount = (post.body ?? '').split(/\s+/).filter(Boolean).length;
             </div>
           </div>
         </header>
+
+        {audio && <PodcastPlayer postId={post.id} title={post.data.title} audio={audio} />}
 
         {toc.length > 0 && (
           <details class="toc-mobile" data-pagefind-ignore>

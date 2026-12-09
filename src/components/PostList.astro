@@ -1,5 +1,6 @@
 ---
 import { url, fmtDate, readingMinutes, typeLabel, groupByMonth, type Post } from '../lib/posts';
+import { getPostAudio, fmtDuration } from '../lib/audio';
 
 interface Props {
   posts: Post[];
@@ -52,6 +53,7 @@ const tabs = [
           {items.map((p) => {
             const iso = p.data.date.toISOString().slice(0, 10);
             const postUrl = url(`/yazilar/${p.id}/`);
+            const audio = getPostAudio(p.id);
             const searchText = `${p.data.title} ${iso} ${p.data.description ?? ''}`.toLocaleLowerCase('tr-TR');
             return (
               <a class="arch-row" href={postUrl} data-post-id={p.id} data-url={postUrl} data-search={searchText}>
@@ -59,6 +61,11 @@ const tabs = [
                 <span class={`arch-type ${p.data.type}`}>{typeLabel(p.data.type)}</span>
                 <span class="arch-title">
                   {p.data.title}
+                  {audio && (
+                    <span class="badge-audio" title={`Podcast özeti mevcut${audio.duration ? ` (${fmtDuration(audio.duration)})` : ''}`}>
+                      Sesli
+                    </span>
+                  )}
                   <span class="badge-bm" hidden title="Yer iminde">★</span>
                   <span class="badge-read" hidden>Okundu</span>
                 </span>

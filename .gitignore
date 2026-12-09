@@ -8,4 +8,6 @@ inbox/*.md
 inbox/*.markdown
 inbox/*.pdf
 src/content/posts/*.md
+public/audio/*.mp3
+
 
