@@ -319,8 +319,10 @@ ${sourcesBlock}`;
 }
 
 async function synthesizeDialogueChunk(chunkTurns) {
-  const scriptLines = chunkTurns.map((t) => `${t.speaker}: ${t.text}`).join('\n');
-  const ttsPrompt = `Aşağıdaki iki sunuculu Türkçe teknoloji ve girişimcilik podcast sohbetini doğal, akıcı, canlı ama ciddi bir stüdyo podcast temposunda seslendir. Sunucular birbirini dinliyor gibi konuşsun, doğal vurgu ve duraksamalar kullan:\n\n${scriptLines}`;
+  const parts = chunkTurns.map((t) => ({
+    text: t.text,
+    speechMetadata: { speaker: t.speaker },
+  }));
 
   const ttsModels = [TTS_MODEL, 'gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'].filter(
     (v, i, arr) => v && arr.indexOf(v) === i
@@ -337,7 +339,7 @@ async function synthesizeDialogueChunk(chunkTurns) {
           'x-goog-api-key': GEMINI_API_KEY,
         },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: ttsPrompt }] }],
+          contents: [{ role: 'user', parts }],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {
