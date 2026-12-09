@@ -19,7 +19,7 @@ const LOCAL_AUDIO_DIR = 'public/audio';
 const RELEASE_TAG = process.env.AUDIO_RELEASE_TAG || 'audio-podcasts';
 const DAILY_CUTOFF = process.env.AUDIO_DAILY_CUTOFF || '2026-12-09';
 const MAX_PER_RUN = Math.max(1, Number(process.env.AUDIO_MAX_PER_RUN || 2));
-const MAX_SOURCES = Math.max(0, Number(process.env.AUDIO_MAX_SOURCES || 6));
+const MAX_SOURCES = Math.max(0, Number(process.env.AUDIO_MAX_SOURCES || 10));
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '';
 const SCRIPT_MODEL = process.env.GEMINI_SCRIPT_MODEL || 'gemini-4-hydrogen';
 const TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
@@ -156,6 +156,16 @@ function extractSourceUrls(markdown) {
     seen.add(rawUrl);
     candidates.push({ label, url: rawUrl, host });
   }
+
+  // Birincil mühendislik blogları, akademik makaleler ve derin analizleri öne al
+  const scoreHost = (h, u) => {
+    let score = 0;
+    if (/arxiv\.org|huggingface\.co|github\.com|anthropic\.com|openai\.com|deepmind\.google|blog\.cloudflare\.com|research|engineering/i.test(u)) score += 30;
+    if (/thehackernews\.com|citizenlab|cisa\.gov|techcrunch\.com|webrazzi\.com|egirisim\.com|swipeline\.co|wired\.com/i.test(h)) score += 15;
+    if (/\/blog\/|\/research\/|\/engineering\/|\/security\/|\/advisories\//i.test(u)) score += 10;
+    return score;
+  };
+  candidates.sort((a, b) => scoreHost(b.host, b.url) - scoreHost(a.host, a.url));
   return candidates;
 }
 
@@ -202,7 +212,7 @@ async function fetchSourceSnippets(candidates, maxSources) {
       results.push({
         label: item.label,
         url: item.url,
-        excerpt: clean.slice(0, 1400),
+        excerpt: clean.slice(0, 3500),
       });
     } catch {
       // Erişilemeyen kaynakları sessizce atla
@@ -223,13 +233,14 @@ async function generatePodcastScript({ title, type, date, body, sources }) {
 Aşağıdaki Türkçe raporu ve birincil kaynak özetlerini kullanarak **Emel** (analitik, meraklı sunucu; konuları açar, kritik sorular sorar, iş ve girişimcilik etkisini vurgular) ile **Ahmet** (deneyimli bilgisayar mühendisi ve teknoloji analisti; teknik mekanizmaları somut örnekler ve sade benzetmelerle açıklar) arasında geçen, NotebookLM Audio Overview tadında çok doğal, akıcı ve zeki bir Türkçe sohbet senaryosu yaz.
 
 KURALLAR:
-1. Bölümün ana omurgasını ve akışını mutlaka ANA RAPOR belirlesin. Birincil kaynakları rapordaki maddeleri derinleştirmek, çarpıcı teknik detay, sayı ve arka plan katmak için kullan.
-2. Uzunluk hedefi: ${turnTarget}. Her replik 2–4 doğal konuşma cümlesi olsun; canlı paslaşmalar, şaşkınlık/onay geçişleri ("İlginç olan şu...", "Peki bu pratikte ne demek?", "Tam da burada kritik bir detay var...") kullan.
-3. Tamamen sesli okunmaya uygun düz Türkçe metin yaz:
+1. Bölümün ana omurgasını ve akışını mutlaka ANA RAPOR belirlesin. Birincil kaynak metinlerini ise rapordaki maddeleri YÜZEYSEL tekrarlamak yerine DERİNLEŞTİRMEK için kullan: kaynaklardaki mimari mekanizmaları, somut benchmark/sayısal verileri, kök nedenleri, sınırlamaları/karşıt kanıtları ve girişimcilik/iş modeli sonuçlarını sohbete doğal biçimde dokuyarak aktar.
+2. Uygun yerlerde birincil kaynaklara konuşma içinde doğal atıf yap (ör. "Cloudflare'in teknik yazısında dikkat çeken detay...", "Anthropic'in paylaştığı verilere göre...", "The Hacker News analizinde görüldüğü gibi...").
+3. Uzunluk hedefi: ${turnTarget}. Her replik 3–5 doğal konuşma cümlesi olsun; canlı paslaşmalar, eleştirel sorular ve somut analitik çıkarımlar ("Peki bu pratikte neyi değiştiriyor?", "Burada gözden kaçan kritik bir sınır var...") kullan.
+4. Tamamen sesli okunmaya uygun düz Türkçe metin yaz:
    - Markdown işareti (*, #, _, \`), madde imi veya URL KULLANMA.
    - Sayıları ve sembolleri konuşma diline uygun yaz ("$35M" -> "35 milyon dolar", "%16,4" -> "yüzde 16 virgül 4", "15x" -> "15 kat").
    - "Merhaba sevgili dinleyiciler, harika bir bölümle karşınızdayız" gibi klişe radyo girişlerinden kaçın; doğrudan günün/haftanın en çarpıcı gelişmesiyle enerjik ama ciddi bir sohbet başlat.
-4. Yalnızca kanıtlı olgulara sadık kal, uydurma bilgi ekleme. "Kişisel Adaptasyon" veya boş/doğrulanmamış bölümlerden bahsetme.
+5. Yalnızca kanıtlı olgulara sadık kal, uydurma bilgi ekleme. "Kişisel Adaptasyon" veya boş/doğrulanmamış bölümlerden bahsetme.
 
 RAPOR BİLGİSİ:
 - Başlık: ${title}
@@ -237,9 +248,9 @@ RAPOR BİLGİSİ:
 - Tarih: ${date}
 
 --- ANA RAPOR ---
-${body.slice(0, 16000)}
+${body.slice(0, 22000)}
 
---- BİRİNCİL KAYNAK METİNLERİ ---
+--- BİRİNCİL KAYNAK METİNLERİ (${sources.length} kaynak) ---
 ${sourcesBlock}`;
 
   const modelsToTry = [SCRIPT_MODEL, 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.8-flash'].filter(
@@ -253,7 +264,8 @@ ${sourcesBlock}`;
     const bodyObj = {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.8,
+        temperature: 0.75,
+        maxOutputTokens: 16384,
         responseMimeType: 'application/json',
         responseSchema: {
           type: 'ARRAY',
@@ -319,7 +331,7 @@ ${sourcesBlock}`;
 }
 
 async function synthesizeDialogueChunk(chunkTurns) {
-  const parts = chunkTurns.map((t) => ({
+  const requestParts = chunkTurns.map((t) => ({
     text: t.text,
     speechMetadata: { speaker: t.speaker },
   }));
@@ -339,7 +351,7 @@ async function synthesizeDialogueChunk(chunkTurns) {
           'x-goog-api-key': GEMINI_API_KEY,
         },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
+          contents: [{ role: 'user', parts: requestParts }],
           generationConfig: {
             responseModalities: ['AUDIO'],
             speechConfig: {

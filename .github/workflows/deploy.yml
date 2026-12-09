@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AUDIO_DAILY_CUTOFF: ${{ vars.AUDIO_DAILY_CUTOFF || '2026-12-09' }}
           AUDIO_MAX_PER_RUN: ${{ vars.AUDIO_MAX_PER_RUN || '2' }}
-          AUDIO_MAX_SOURCES: ${{ vars.AUDIO_MAX_SOURCES || '6' }}
+          AUDIO_MAX_SOURCES: ${{ vars.AUDIO_MAX_SOURCES || '10' }}
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           npm run podcast
