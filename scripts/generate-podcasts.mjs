@@ -203,7 +203,7 @@ async function fetchSourceSnippets(candidates, maxSources) {
       results.push({
         label: item.label,
         url: item.url,
-        excerpt: clean.slice(0, 2400),
+        excerpt: clean.slice(0, 1400),
       });
     } catch {
       // Kaynak erişilemezse sessizce geç
@@ -265,7 +265,7 @@ RAPOR BİLGİSİ:
 - Tarih: ${date}
 
 --- ANA RAPOR ---
-${body.slice(0, 26000)}
+${body.slice(0, 16000)}
 
 --- BİRİNCİL KAYNAK METİNLERİ ---
 ${sourcesBlock}`;
@@ -275,33 +275,44 @@ ${sourcesBlock}`;
   );
   let discovered = false;
 
-  let lastErr = null;
-  for (let idx = 0; idx < modelsToTry.length; idx++) {
-    const model = modelsToTry[idx];
+  const requestGemini = async (model, disableThinking) => {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-    const res = await fetch(endpoint, {
+    const generationConfig = {
+      temperature: 0.75,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            speaker: { type: 'STRING', enum: ['Emel', 'Ahmet'] },
+            text: { type: 'STRING' },
+          },
+          required: ['speaker', 'text'],
+        },
+      },
+      ...(disableThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+    };
+    return fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.75,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              properties: {
-                speaker: { type: 'STRING', enum: ['Emel', 'Ahmet'] },
-                text: { type: 'STRING' },
-              },
-              required: ['speaker', 'text'],
-            },
-          },
-        },
+        generationConfig,
       }),
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(180000),
     });
+  };
+
+  let lastErr = null;
+  for (let idx = 0; idx < modelsToTry.length; idx++) {
+    const model = modelsToTry[idx];
+    const t0 = Date.now();
+    let res = await requestGemini(model, true);
+    if (res.status === 400) {
+      // thinkingConfig desteklenmiyorsa standart ayar ile yeniden dene
+      res = await requestGemini(model, false);
+    }
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
@@ -325,6 +336,7 @@ ${sourcesBlock}`;
       lastErr = new Error(`Gemini (${model}) boş yanıt döndürdü.`);
       continue;
     }
+    console.log(`  · Gemini (${model}) ${((Date.now() - t0) / 1000).toFixed(1)}s içinde yanıtladı.`);
 
     const parsed = JSON.parse(rawText);
     if (!Array.isArray(parsed) || parsed.length < 4) {
