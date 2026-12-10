@@ -87,7 +87,9 @@ const sourcesLabel = audio.sourcesUsed && audio.sourcesUsed > 0 ? `${audio.sourc
 
   <p class="podcast-status" data-role="status" role="status" aria-live="polite" hidden></p>
 
-  <audio preload="metadata" src={audioSrc} data-role="audio"></audio>
+  <audio preload="metadata" playsinline data-role="audio">
+    <source src={audioSrc} type="audio/mpeg" />
+  </audio>
 </section>
 
 <script is:inline>
@@ -193,9 +195,12 @@ const sourcesLabel = audio.sourcesUsed && audio.sourcesUsed > 0 ? `${audio.sourc
         if (audio.paused) {
           const p = audio.play();
           if (p && typeof p.catch === 'function') {
-            p.catch(() => {
+            p.catch((err) => {
               if (statusEl) {
-                statusEl.textContent = 'Tarayıcı ses oynatmayı engelledi; tekrar tıklayın.';
+                statusEl.textContent =
+                  err && err.name === 'NotAllowedError'
+                    ? 'Tarayıcı ses oynatmayı engelledi; tekrar tıklayın.'
+                    : 'Ses dosyası bu tarayıcıda açılamadı; sağ üstteki MP3 bağlantısından indirebilirsiniz.';
                 statusEl.hidden = false;
               }
             });

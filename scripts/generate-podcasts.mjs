@@ -557,7 +557,54 @@ async function buildPodcastMp3(turns, outputMp3Path) {
   }
 }
 
-async function main() {
+// Safari/WebKit, GitHub Release'in application/octet-stream yanıtını oynatmaz.
+// Bu yüzden MP3'leri build sırasında public/audio/ altına aynalayıp GitHub Pages
+// üzerinden (audio/mpeg + Range desteğiyle) sunarız.
+async function mirrorAudioForPages() {
+  if (!USE_RELEASE || DRY_RUN) return;
+  const manifest = loadLocalManifest();
+  const ids = Object.keys(manifest).sort((a, b) => b.localeCompare(a));
+  if (!ids.length) return;
+
+  const maxBytes = Math.max(50, Number(process.env.AUDIO_PAGES_MAX_MB || 500)) * 1024 * 1024;
+  fs.mkdirSync(LOCAL_AUDIO_DIR, { recursive: true });
+  let total = 0;
+  let mirrored = 0;
+  let changed = false;
+
+  for (const id of ids) {
+    const entry = manifest[id];
+    if (!entry?.url) continue;
+    const dest = path.join(LOCAL_AUDIO_DIR, `${id}.mp3`);
+    try {
+      if (!fs.existsSync(dest)) {
+        if (!/^https?:\/\//i.test(entry.url)) continue;
+        if (total + (entry.bytes || 0) > maxBytes) {
+          console.warn(`[podcast] Pages aynalama sınırı (${maxBytes / 1024 / 1024} MB) doldu; ${id} Release URL'sinde kaldı.`);
+          continue;
+        }
+        const res = await fetch(entry.url, { redirect: 'follow', signal: AbortSignal.timeout(120000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        fs.writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+      }
+      total += fs.statSync(dest).size;
+      mirrored++;
+      const localUrl = `/audio/${id}.mp3`;
+      if (entry.url !== localUrl) {
+        entry.url = localUrl;
+        changed = true;
+      }
+    } catch (err) {
+      console.warn(`[podcast] ${id} aynalanamadı, Release URL'si korunuyor: ${err.message || err}`);
+    }
+  }
+
+  // Not: Release'e yüklenen manifest tam URL'leri korur; yalnızca build'in yerel kopyası güncellenir.
+  if (changed) saveLocalManifest(manifest);
+  console.log(`[podcast] ${mirrored} MP3 GitHub Pages için aynalandı (${(total / 1024 / 1024).toFixed(1)} MB).`);
+}
+
+async function generateAll() {
   const localManifest = loadLocalManifest();
   const remoteManifest = USE_RELEASE ? await fetchReleaseManifest() : {};
   const manifest = { ...remoteManifest, ...localManifest };
@@ -656,6 +703,8 @@ async function main() {
         if (USE_RELEASE) {
           await uploadToRelease([outPath, MANIFEST_PATH]);
           console.log(`  · GitHub Release (${RELEASE_TAG}) üzerine yüklendi.`);
+          fs.mkdirSync(LOCAL_AUDIO_DIR, { recursive: true });
+          fs.copyFileSync(outPath, path.join(LOCAL_AUDIO_DIR, `${item.id}.mp3`));
         }
 
         generatedCount++;
@@ -668,6 +717,14 @@ async function main() {
   }
 
   console.log(`\n[podcast] Tamamlandı: ${generatedCount}/${toProcess.length} yeni podcast üretildi.`);
+}
+
+async function main() {
+  try {
+    await generateAll();
+  } finally {
+    await mirrorAudioForPages();
+  }
 }
 
 main().catch((err) => {
