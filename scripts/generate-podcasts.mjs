@@ -253,7 +253,7 @@ ${body.slice(0, 22000)}
 --- BİRİNCİL KAYNAK METİNLERİ (${sources.length} kaynak) ---
 ${sourcesBlock}`;
 
-  const modelsToTry = [SCRIPT_MODEL, 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.8-flash', 'gemini-3.8-flash-lite'].filter(
+  const modelsToTry = [SCRIPT_MODEL, 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.8-flash'].filter(
     (v, i, arr) => v && arr.indexOf(v) === i
   );
 
