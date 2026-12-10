@@ -36,7 +36,7 @@ const GFOLDER = 'application/vnd.google-apps.folder';
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const PDF = 'application/pdf';
 
-const api = async (p, params = {}, binary = false) => {
+const apiOnce = async (p, params = {}, binary = false) => {
   const qs = new URLSearchParams(client ? params : { ...params, key: apiKey }).toString();
   const url = `${API}${p}?${qs}`;
   if (client) {
@@ -44,8 +44,30 @@ const api = async (p, params = {}, binary = false) => {
     return res.data;
   }
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Drive API hatası (${res.status}): ${await res.text()}`);
+  if (!res.ok) {
+    const err = new Error(`Drive API hatası (${res.status}): ${await res.text()}`);
+    err.status = res.status;
+    throw err;
+  }
   return binary ? res.arrayBuffer() : res.json();
+};
+
+// Geçici ağ hatalarına ve 429/5xx yanıtlarına karşı 3 denemeli yeniden deneme
+const api = async (p, params = {}, binary = false) => {
+  let lastErr;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await apiOnce(p, params, binary);
+    } catch (err) {
+      lastErr = err;
+      const status = err.status || err.response?.status;
+      const transient = !status || status === 429 || status >= 500;
+      if (!transient || attempt === 3) break;
+      console.warn(`Drive API geçici hata (deneme ${attempt}/3): ${err.message?.slice(0, 120)}`);
+      await new Promise((r) => setTimeout(r, 2000 * attempt));
+    }
+  }
+  throw lastErr;
 };
 
 const typePrefix = (name) => {

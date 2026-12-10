@@ -253,12 +253,21 @@ ${body.slice(0, 22000)}
 --- BİRİNCİL KAYNAK METİNLERİ (${sources.length} kaynak) ---
 ${sourcesBlock}`;
 
-  const modelsToTry = [SCRIPT_MODEL, 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.8-flash'].filter(
+  const modelsToTry = [SCRIPT_MODEL, 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-3.8-flash', 'gemini-3.8-flash-lite'].filter(
     (v, i, arr) => v && arr.indexOf(v) === i
   );
 
+  const MAX_ROUNDS = 3;
+  const unavailableModels = new Set();
   let lastErr = null;
-  for (const model of modelsToTry) {
+  for (let round = 1; round <= MAX_ROUNDS; round++) {
+    if (round > 1) {
+      const waitMs = round === 2 ? 8000 : 20000;
+      console.warn(`  · Tüm modeller meşgul; ${waitMs / 1000}s sonra ${round}. tur deneniyor...`);
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
+    for (const model of modelsToTry) {
+    if (unavailableModels.has(model)) continue;
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     const t0 = Date.now();
     const bodyObj = {
@@ -281,20 +290,32 @@ ${sourcesBlock}`;
       },
     };
 
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': GEMINI_API_KEY,
-      },
-      body: JSON.stringify(bodyObj),
-      signal: AbortSignal.timeout(180000),
-    });
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GEMINI_API_KEY,
+        },
+        body: JSON.stringify(bodyObj),
+        signal: AbortSignal.timeout(180000),
+      });
+    } catch (err) {
+      lastErr = new Error(`Senaryo (${model}) ağ/zaman aşımı hatası: ${err.message}`);
+      console.warn(`  · ${model} ağ hatası, sıradaki model deneniyor...`);
+      continue;
+    }
 
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
       lastErr = new Error(`Senaryo (${model}) HTTP ${res.status}: ${errText.slice(0, 300)}`);
-      if ([403, 404, 429, 503].includes(res.status)) {
+      if ([403, 404].includes(res.status)) {
+        unavailableModels.add(model);
+        console.warn(`  · ${model} atlandı (HTTP ${res.status}), sıradaki model deneniyor...`);
+        continue;
+      }
+      if (res.status === 429 || res.status >= 500) {
         console.warn(`  · ${model} atlandı (HTTP ${res.status}), sıradaki model deneniyor...`);
         continue;
       }
@@ -308,9 +329,16 @@ ${sourcesBlock}`;
       continue;
     }
 
-    const parsed = JSON.parse(rawText);
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      lastErr = new Error(`Senaryo (${model}) geçersiz JSON döndürdü.`);
+      continue;
+    }
     if (!Array.isArray(parsed) || parsed.length < 4) {
-      throw new Error('Geçerli diyalog dizisi alınamadı.');
+      lastErr = new Error(`Senaryo (${model}) geçerli diyalog dizisi döndürmedi.`);
+      continue;
     }
 
     const turns = parsed
@@ -325,6 +353,7 @@ ${sourcesBlock}`;
 
     console.log(`  · Senaryo üretildi: ${model} (${turns.length} replik, ${((Date.now() - t0) / 1000).toFixed(1)}s)`);
     return { turns, scriptModel: model };
+    }
   }
 
   throw lastErr || new Error('Senaryo üretimi başarısız oldu.');
@@ -343,37 +372,45 @@ async function synthesizeDialogueChunk(chunkTurns) {
   let lastErr = null;
   for (const model of ttsModels) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': GEMINI_API_KEY,
-        },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: requestParts }],
-          generationConfig: {
-            responseModalities: ['AUDIO'],
-            speechConfig: {
-              multiSpeakerVoiceConfig: {
-                speakerVoiceConfigs: SPEAKERS.map((s) => ({
-                  speaker: s.speaker,
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: s.voiceName },
-                  },
-                })),
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      const backoff = () => new Promise((r) => setTimeout(r, 4000 * 2 ** (attempt - 1)));
+      let res;
+      try {
+        res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': GEMINI_API_KEY,
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: requestParts }],
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                multiSpeakerVoiceConfig: {
+                  speakerVoiceConfigs: SPEAKERS.map((s) => ({
+                    speaker: s.speaker,
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName: s.voiceName },
+                    },
+                  })),
+                },
               },
             },
-          },
-        }),
-        signal: AbortSignal.timeout(180000),
-      });
+          }),
+          signal: AbortSignal.timeout(180000),
+        });
+      } catch (err) {
+        lastErr = new Error(`TTS (${model}) ağ/zaman aşımı hatası: ${err.message}`);
+        await backoff();
+        continue;
+      }
 
       if (!res.ok) {
         const errText = await res.text().catch(() => '');
         lastErr = new Error(`TTS (${model}) HTTP ${res.status}: ${errText.slice(0, 300)}`);
-        if (res.status === 503 || res.status === 429) {
-          await new Promise((r) => setTimeout(r, 3000 * attempt));
+        if (res.status === 429 || res.status >= 500) {
+          await backoff();
           continue;
         }
         if (res.status === 404 || res.status === 403) break;

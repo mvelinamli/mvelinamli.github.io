@@ -3,8 +3,8 @@ on:
   push:
     branches: [main]
   schedule:
-    # Her gün 09:35, 13:35 ve 18:35 (Türkiye saati) — UTC 06:35, 10:35, 15:35
-    - cron: '35 6,10,15 * * *'
+    # Her gün 08:17, 10:17, 12:17, 14:17, 16:17, 19:17, 22:17 (TSİ) — GitHub bir slotu düşürse bile sıradaki devreye girer
+    - cron: '17 5,7,9,11,13,16,19 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,6 +16,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
