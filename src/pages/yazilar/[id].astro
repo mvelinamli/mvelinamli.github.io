@@ -28,9 +28,11 @@ const audio = getPostAudio(post.id);
   <button type="button" class="zen-exit-btn" id="zen-exit-btn" aria-label="Zen modundan çık">
     Zen Modundan Çık <kbd>Esc</kbd>
   </button>
+  <button type="button" class="scroll-top-btn" id="scroll-top-btn" aria-label="Sayfa başına dön" hidden>↑</button>
   <main id="main-content" class="wrap">
     <div class="read-grid">
       <div
+        class="read-main"
         data-pagefind-body
         data-pagefind-filter={`Tür:${typeLabel(post.data.type)}`}
         data-pagefind-sort={`date:${post.data.date.toISOString().slice(0, 10)}`}
@@ -100,7 +102,7 @@ const audio = getPostAudio(post.id);
               </div>
             </div>
 
-            <div class="prefs-group">
+            <div class="prefs-group" data-pref-group-wrap="width">
               <span class="prefs-label" id="lbl-width">Okuma Sütunu Genişliği</span>
               <div class="prefs-seg" role="group" aria-labelledby="lbl-width" data-pref-group="width">
                 <button type="button" data-pref-value="sm" aria-pressed="false">Dar</button>
@@ -209,6 +211,16 @@ const audio = getPostAudio(post.id);
     addEventListener('scroll', updProgress, { passive: true });
     updProgress();
 
+    const topBtn = document.getElementById('scroll-top-btn');
+    if (topBtn) {
+      const updTop = () => { topBtn.hidden = window.scrollY <= 480; };
+      addEventListener('scroll', updTop, { passive: true });
+      updTop();
+      topBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      });
+    }
+
     // Bölüm bağlantıları (#) ve tablo yatay kaydırma sarmalayıcısı
     const article = document.getElementById('report-article');
     if (article) {
@@ -227,7 +239,37 @@ const audio = getPostAudio(post.id);
         wrap.className = 'table-wrap';
         t.parentNode.insertBefore(wrap, t);
         wrap.appendChild(t);
+
+        let label = '';
+        let prev = wrap.previousElementSibling;
+        while (prev) {
+          if (/^H[2-4]$/.test(prev.tagName)) {
+            label = prev.textContent.replace(/#\s*$/, '').trim();
+            break;
+          }
+          prev = prev.previousElementSibling;
+        }
+        wrap.tabIndex = 0;
+        wrap.setAttribute('role', 'region');
+        wrap.setAttribute('aria-label', label ? 'Tablo: ' + label : 'Rapor tablosu');
+
+        const headers = Array.from(t.querySelectorAll('thead th')).map((th) => th.textContent.trim());
+        if (headers.length) {
+          t.classList.add('has-headers');
+          t.querySelectorAll('tbody tr').forEach((tr) => {
+            Array.from(tr.children).forEach((cell, i) => {
+              if (cell.tagName === 'TD' && headers[i]) cell.setAttribute('data-label', headers[i]);
+            });
+          });
+        }
       });
+
+      const tocMobile = document.querySelector('.toc-mobile');
+      if (tocMobile) {
+        tocMobile.addEventListener('click', (e) => {
+          if (e.target.closest('a')) tocMobile.open = false;
+        });
+      }
 
       // Kanıt durumu etiketlerini (corroborated, primary_claim, developing) sade nokta göstergesiyle biçimlendir
       const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
@@ -514,9 +556,6 @@ const audio = getPostAudio(post.id);
   </script>
 
   <script type="module">
-    if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
-      import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js');
-    }
     if (!('interestForElement' in HTMLButtonElement.prototype)) {
       import('https://unpkg.com/interestfor@latest');
     }

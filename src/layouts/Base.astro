@@ -15,7 +15,7 @@ const isHome = path === url('/') || path === url('') + '/';
 <html lang="tr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>{title}</title>
   <meta name="description" content={description} />
   <link rel="alternate" type="application/rss+xml" title="BM & Girişimcilik İstihbaratı" href={url('/rss.xml')} />
@@ -165,16 +165,59 @@ const isHome = path === url('/') || path === url('') + '/';
         BM &amp; Girişimcilik İstihbaratı
         <span class="brand-tag">Arşiv</span>
       </a>
-      <nav class="nav" aria-label="Ana gezinme">
-        <a href={url('/')} class={isHome ? 'on' : ''} aria-current={isHome ? 'page' : undefined}>Ana Sayfa</a>
-        <a href={url('/gunluk/')} class={is('/gunluk') ? 'on' : ''} aria-current={is('/gunluk') ? 'page' : undefined}>Günlük</a>
-        <a href={url('/haftalik/')} class={is('/haftalik') ? 'on' : ''} aria-current={is('/haftalik') ? 'page' : undefined}>Haftalık</a>
-        <a href={url('/arsiv/')} class={is('/arsiv') ? 'on' : ''} aria-current={is('/arsiv') ? 'page' : undefined}>Arşiv</a>
-        <a href={url('/ara/')} class={is('/ara') ? 'on' : ''} aria-current={is('/ara') ? 'page' : undefined}>Ara</a>
+      <div class="topbar-controls">
+        <nav class="nav" aria-label="Ana gezinme">
+          <button class="menu-btn" type="button" popovertarget="site-menu" popovertargetaction="toggle" aria-controls="site-menu">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <span>Menü</span>
+          </button>
+          <ul id="site-menu" class="nav-list" popover="auto">
+            <li><a href={url('/')} class={isHome ? 'on' : ''} aria-current={isHome ? 'page' : undefined}>Ana Sayfa</a></li>
+            <li><a href={url('/gunluk/')} class={is('/gunluk') ? 'on' : ''} aria-current={is('/gunluk') ? 'page' : undefined}>Günlük</a></li>
+            <li><a href={url('/haftalik/')} class={is('/haftalik') ? 'on' : ''} aria-current={is('/haftalik') ? 'page' : undefined}>Haftalık</a></li>
+            <li><a href={url('/arsiv/')} class={is('/arsiv') ? 'on' : ''} aria-current={is('/arsiv') ? 'page' : undefined}>Arşiv</a></li>
+            <li><a href={url('/ara/')} class={is('/ara') ? 'on' : ''} aria-current={is('/ara') ? 'page' : undefined}>Ara</a></li>
+          </ul>
+        </nav>
         <button class="theme-btn" id="theme" type="button" aria-label="Açık veya koyu temaya geç">Tema</button>
-      </nav>
+      </div>
     </div>
   </header>
+  <script is:inline>
+    (function () {
+      const header = document.querySelector('.topbar');
+      const inner = document.querySelector('.topbar-inner');
+      const menu = document.getElementById('site-menu');
+      if (!header || !inner || !menu) return;
+      let lastWidth = 0;
+      let wide = false;
+      const apply = (force) => {
+        const width = header.clientWidth;
+        if (!force && !wide && width <= lastWidth) { lastWidth = width; return; }
+        lastWidth = width;
+        header.classList.add('is-measuring');
+        const wasOpen = menu.matches(':popover-open');
+        menu.removeAttribute('popover');
+        header.classList.add('is-wide');
+        const fits = inner.scrollWidth <= inner.clientWidth;
+        wide = fits;
+        if (!fits) {
+          header.classList.remove('is-wide');
+          menu.setAttribute('popover', 'auto');
+          if (wasOpen) { try { menu.showPopover(); } catch {} }
+        }
+        requestAnimationFrame(() => header.classList.remove('is-measuring'));
+      };
+      apply(true);
+      const ro = new ResizeObserver(() => apply(false));
+      ro.observe(header);
+      ro.observe(menu);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => apply(true));
+      menu.addEventListener('click', (e) => {
+        if (e.target.closest('a') && menu.matches(':popover-open')) { try { menu.hidePopover(); } catch {} }
+      });
+    })();
+  </script>
 
   <slot />
 
@@ -184,6 +227,12 @@ const isHome = path === url('/') || path === url('') + '/';
       <a href={url('/rss.xml')}>RSS Akışı</a>
     </div>
   </footer>
+
+  <script type="module">
+    if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+      import('https://unpkg.com/@oddbird/popover-polyfill@latest/dist/popover.min.js');
+    }
+  </script>
 
   <script is:inline>
     const themeBtn = document.getElementById('theme');

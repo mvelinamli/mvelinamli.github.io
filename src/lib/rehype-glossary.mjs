@@ -140,7 +140,7 @@ function createTermNodes(matchedText, entry, tipId) {
       dataTermId: entry.id,
       interestfor: tipId,
       popovertarget: tipId,
-      popovertargetaction: 'show',
+      popovertargetaction: 'toggle',
       ariaExpanded: 'false',
     },
     children: [{ type: 'text', value: matchedText }],
