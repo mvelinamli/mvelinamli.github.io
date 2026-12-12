@@ -11,3 +11,5 @@ src/content/posts/*.md
 public/audio/*.mp3
 
 
+ailab
+.ailab
