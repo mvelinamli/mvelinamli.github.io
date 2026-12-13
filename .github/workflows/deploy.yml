@@ -42,7 +42,11 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           npm run podcast
-      - run: npm run build
+      - name: Siteyi derle
+        env:
+          PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ vars.PUBLIC_GOOGLE_SITE_VERIFICATION }}
+          PUBLIC_BING_SITE_VERIFICATION: ${{ vars.PUBLIC_BING_SITE_VERIFICATION }}
+        run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:

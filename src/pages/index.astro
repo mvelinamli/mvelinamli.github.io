@@ -8,8 +8,22 @@ const weekly = posts.filter((p) => p.data.type === 'haftalik');
 const latestDaily = daily[0];
 const latestWeekly = weekly[0];
 const recent = posts.slice(0, 12);
+const siteOrigin = Astro.site ?? new URL('https://mvelinamli.github.io');
+const homeJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'BM & Girişimcilik İstihbaratı',
+  description: 'Bilgisayar mühendisliği ve girişimcilik üzerine günlük ve haftalık teknik istihbarat raporları.',
+  url: new URL(url('/'), siteOrigin).toString(),
+  inLanguage: 'tr-TR',
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: `${new URL(url('/ara/'), siteOrigin).toString()}?q={search_term_string}`,
+    'query-input': 'required name=search_term_string',
+  },
+};
 ---
-<Base>
+<Base jsonLd={homeJsonLd}>
   <main id="main-content" class="wrap">
     <div class="status-bar">
       <span>ARŞİV: {posts.length} RAPOR ({daily.length} GÜNLÜK · {weekly.length} HAFTALIK)</span>

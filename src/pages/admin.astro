@@ -1,0 +1,1219 @@
+---
+import Base from '../layouts/Base.astro';
+import { getPosts, url, typeLabel } from '../lib/posts';
+import { getPostAudio } from '../lib/audio';
+import glossaryData from '../data/glossary.json';
+
+const posts = await getPosts();
+const dailyCount = posts.filter((p) => p.data.type === 'gunluk').length;
+const weeklyCount = posts.filter((p) => p.data.type === 'haftalik').length;
+
+const postRows = posts.map((post) => {
+  const audio = getPostAudio(post.id);
+  const words = (post.body ?? '').split(/\s+/).filter(Boolean).length;
+  const desc = (post.data.description ?? '').trim();
+  const seoIssues: string[] = [];
+  if (!desc) seoIssues.push('Açıklama eksik');
+  else if (desc.length < 50) seoIssues.push('Açıklama kısa');
+  else if (desc.length > 165) seoIssues.push('Açıklama uzun');
+  if (post.data.title.length > 70) seoIssues.push('Başlık uzun (>70)');
+
+  return {
+    id: post.id,
+    title: post.data.title,
+    date: post.data.date.toISOString().slice(0, 10),
+    type: post.data.type,
+    typeLabel: typeLabel(post.data.type),
+    description: desc,
+    words,
+    hasPrivateSection: Boolean(post.data.hasPrivateSection),
+    hasAudio: Boolean(audio),
+    audioBytes: audio?.bytes ?? 0,
+    filePath: `src/content/posts/${post.id}.md`,
+    postUrl: url(`/yazilar/${post.id}/`),
+    seoIssues,
+  };
+});
+
+const audioCount = postRows.filter((r) => r.hasAudio).length;
+const seoIssueCount = postRows.filter((r) => r.seoIssues.length > 0).length;
+const seoHealthPct = postRows.length
+  ? Math.round(((postRows.length - seoIssueCount) / postRows.length) * 100)
+  : 100;
+
+const bootstrap = {
+  repo: {
+    owner: 'mvelinamli',
+    name: 'mvelinamli.github.io',
+    branch: 'main',
+    workflow: 'deploy.yml',
+  },
+  posts: postRows,
+  glossary: glossaryData,
+};
+---
+<Base
+  title="Yönetim Paneli — İstihbarat Arşivi"
+  description="Yayın hattı, raporlar, sözlük ve SEO görünürlük kontrol paneli."
+  robots="noindex, nofollow"
+  pageType="admin"
+>
+  <main id="main-content" class="wrap" data-pagefind-ignore>
+    <header class="admin-head">
+      <div>
+        <span class="panel-label">GitHub API Kontrol Merkezi · noindex</span>
+        <h1>Yönetim Kontrol Paneli</h1>
+        <p class="admin-sub">
+          Yayın hattını tetikleyin, raporları ve terim sözlüğünü doğrudan repo üzerinden yönetin, SEO sağlığını denetleyin.
+        </p>
+      </div>
+      <div class="admin-auth-badge" id="auth-badge">
+        <span class="admin-dot" aria-hidden="true"></span>
+        <span id="auth-badge-text">Salt okunur (Bağlı değil)</span>
+      </div>
+    </header>
+
+    <div class="admin-toast" id="admin-toast" role="status" aria-live="polite" hidden></div>
+
+    <details class="admin-auth-card" id="auth-details" open>
+      <summary>
+        <span>GitHub API Bağlantısı (Fine-grained PAT)</span>
+        <span class="admin-hint" id="auth-summary-note">Düzenleme ve yayın tetikleme için token girin</span>
+      </summary>
+      <form class="admin-auth-form" id="auth-form">
+        <div class="admin-field-grid">
+          <div class="admin-field">
+            <label for="gh-owner">GitHub Sahibi</label>
+            <input class="admin-input" id="gh-owner" name="owner" value={bootstrap.repo.owner} required />
+          </div>
+          <div class="admin-field">
+            <label for="gh-repo">Repo Adı</label>
+            <input class="admin-input" id="gh-repo" name="repo" value={bootstrap.repo.name} required />
+          </div>
+          <div class="admin-field">
+            <label for="gh-branch">Dal (Branch)</label>
+            <input class="admin-input" id="gh-branch" name="branch" value={bootstrap.repo.branch} required />
+          </div>
+        </div>
+
+        <div class="admin-field">
+          <label for="gh-token">GitHub Personal Access Token</label>
+          <input
+            class="admin-input"
+            id="gh-token"
+            name="token"
+            type="password"
+            autocomplete="off"
+            placeholder="github_pat_..."
+          />
+        </div>
+
+        <div class="admin-btn-row">
+          <button type="submit" class="admin-btn admin-btn-primary" id="btn-connect">Bağlan ve Doğrula</button>
+          <button type="button" class="admin-btn admin-btn-danger" id="btn-disconnect" hidden>Token'ı Temizle</button>
+          <label class="admin-check">
+            <input type="checkbox" id="gh-remember" />
+            <span>Bu tarayıcıda hatırla (localStorage)</span>
+          </label>
+        </div>
+
+        <p class="admin-hint">
+          Token yalnızca bu tarayıcıda tutulur, sunucuya veya koda kaydedilmez.
+          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">
+            Yeni Fine-grained PAT oluştur
+          </a>
+          — yalnızca bu repo için <code>Contents: Read &amp; write</code> ve <code>Actions: Read &amp; write</code> izinleri yeterlidir.
+        </p>
+      </form>
+    </details>
+
+    <div class="admin-tabs">
+      <div class="admin-tablist" role="tablist" aria-label="Yönetim paneli sekmeleri">
+        <button type="button" class="admin-tab" role="tab" id="tab-overview" aria-selected="true" tabindex="0">
+          Genel Bakış &amp; Yayın Hattı
+        </button>
+        <button type="button" class="admin-tab" role="tab" id="tab-posts" aria-selected="false" tabindex="-1">
+          Raporlar ({postRows.length})
+        </button>
+        <button type="button" class="admin-tab" role="tab" id="tab-glossary" aria-selected="false" tabindex="-1">
+          Sözlük ({glossaryData.length})
+        </button>
+        <button type="button" class="admin-tab" role="tab" id="tab-seo" aria-selected="false" tabindex="-1">
+          SEO &amp; Görünürlük ({seoIssueCount} uyarı)
+        </button>
+      </div>
+
+      <!-- Sekme 1: Genel Bakış & Yayın Hattı -->
+      <section role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+        <div class="admin-panel-inner">
+          <div class="admin-kpi-grid">
+            <div class="admin-kpi">
+              <span class="admin-kpi-label">Toplam Rapor</span>
+              <span class="admin-kpi-val">{postRows.length}</span>
+              <span class="admin-kpi-sub">{dailyCount} günlük · {weeklyCount} haftalık</span>
+            </div>
+            <div class="admin-kpi">
+              <span class="admin-kpi-label">Podcast Kapsamı</span>
+              <span class="admin-kpi-val">{audioCount} / {postRows.length}</span>
+              <span class="admin-kpi-sub">Sesli özeti hazır raporlar</span>
+            </div>
+            <div class="admin-kpi">
+              <span class="admin-kpi-label">Sözlük Terimi</span>
+              <span class="admin-kpi-val" id="kpi-glossary">{glossaryData.length}</span>
+              <span class="admin-kpi-sub">src/data/glossary.json</span>
+            </div>
+            <div class="admin-kpi">
+              <span class="admin-kpi-label">SEO Sağlığı</span>
+              <span class="admin-kpi-val">{seoHealthPct}%</span>
+              <span class="admin-kpi-sub">{seoIssueCount} raporda iyileştirme fırsatı</span>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <div class="admin-card-head">
+              <h2>GitHub Actions Yayın Hattı (deploy.yml)</h2>
+              <div class="admin-btn-row">
+                <button type="button" class="admin-btn admin-btn-primary" id="btn-dispatch" data-requires-auth disabled>
+                  Şimdi Drive'dan Çek &amp; Yayınla
+                </button>
+                <button type="button" class="admin-btn" id="btn-refresh-runs" data-requires-auth disabled>
+                  Durumu Yenile
+                </button>
+                <a
+                  class="admin-btn"
+                  href={`https://github.com/${bootstrap.repo.owner}/${bootstrap.repo.name}/actions`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Actions Sekmesi ↗
+                </a>
+              </div>
+            </div>
+            <p class="admin-hint" style="margin-bottom:0.85rem;">
+              Tetiklendiğinde sırasıyla Drive senkronizasyonu, Markdown dönüştürme, Gemini TTS podcast üretimi, OG görselleri ve GitHub Pages yayını çalışır.
+            </p>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Durum</th>
+                    <th>Tetikleyici</th>
+                    <th>Başlangıç</th>
+                    <th>Süre</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="runs-tbody">
+                  <tr>
+                    <td colspan="5" class="admin-hint">Son çalıştırmaları görmek için GitHub token ile bağlanın.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sekme 2: Raporlar -->
+      <section role="tabpanel" id="panel-posts" aria-labelledby="tab-posts" hidden="until-found">
+        <div class="admin-panel-inner">
+          <div class="admin-card">
+            <div class="admin-card-head">
+              <h2>Yayımlanmış Raporlar</h2>
+              <span class="admin-hint" id="posts-count-label">{postRows.length} rapor listeleniyor</span>
+            </div>
+
+            <div class="admin-toolbar">
+              <input class="admin-input" type="search" id="posts-search" placeholder="Başlık veya dosya adında ara…" aria-label="Raporlarda ara" />
+              <select class="admin-select" id="posts-type-filter" style="max-width:160px;" aria-label="Tür filtresi">
+                <option value="all">Tüm türler</option>
+                <option value="gunluk">Günlük</option>
+                <option value="haftalik">Haftalık</option>
+              </select>
+              <select class="admin-select" id="posts-flag-filter" style="max-width:190px;" aria-label="Durum filtresi">
+                <option value="all">Tüm durumlar</option>
+                <option value="no-audio">Podcast yok</option>
+                <option value="seo-warn">SEO uyarısı var</option>
+                <option value="private">Özel bölüm gizli</option>
+              </select>
+            </div>
+
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Tarih</th>
+                    <th>Tür</th>
+                    <th>Başlık</th>
+                    <th>Kelime</th>
+                    <th>Podcast</th>
+                    <th>SEO</th>
+                    <th>İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody id="posts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sekme 3: Sözlük -->
+      <section role="tabpanel" id="panel-glossary" aria-labelledby="tab-glossary" hidden="until-found">
+        <div class="admin-panel-inner">
+          <div class="admin-card">
+            <div class="admin-card-head">
+              <h2>Teknik Terim Sözlüğü</h2>
+              <div class="admin-btn-row">
+                <button type="button" class="admin-btn admin-btn-primary" id="btn-add-term" data-requires-auth disabled>
+                  + Yeni Terim Ekle
+                </button>
+                <button type="button" class="admin-btn" id="btn-reload-glossary" data-requires-auth disabled>
+                  GitHub'dan Yenile
+                </button>
+              </div>
+            </div>
+
+            <div class="admin-toolbar">
+              <input class="admin-input" type="search" id="glossary-search" placeholder="Terim, eş anlamlı veya açıklama ara…" aria-label="Sözlükte ara" />
+            </div>
+
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Terim</th>
+                    <th>Eş Anlamlılar</th>
+                    <th>Açıklama</th>
+                    <th>İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody id="glossary-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sekme 4: SEO & Görünürlük -->
+      <section role="tabpanel" id="panel-seo" aria-labelledby="tab-seo" hidden="until-found">
+        <div class="admin-panel-inner">
+          <div class="admin-card">
+            <div class="admin-card-head">
+              <h2>Görünürlük &amp; İndeksleme Uç Noktaları</h2>
+            </div>
+            <ul class="admin-check-list">
+              <li>
+                <span><strong>XML Site Haritası</strong> — Google Search Console ve Bing Webmaster'a gönderilecek ana harita</span>
+                <a href={url('/sitemap.xml')} target="_blank" rel="noopener noreferrer">/sitemap.xml ↗</a>
+              </li>
+              <li>
+                <span><strong>robots.txt</strong> — Tarayıcı kuralları (<code>/admin/</code> engelli, sitemap tanımlı)</span>
+                <a href={url('/robots.txt')} target="_blank" rel="noopener noreferrer">/robots.txt ↗</a>
+              </li>
+              <li>
+                <span><strong>llms.txt</strong> — Yapay zekâ arama motorları ve asistanlar için özet dizin</span>
+                <a href={url('/llms.txt')} target="_blank" rel="noopener noreferrer">/llms.txt ↗</a>
+              </li>
+              <li>
+                <span><strong>RSS &amp; Podcast Akışı</strong> — Okuyucular ve podcast istemcileri için XML akışı</span>
+                <a href={url('/rss.xml')} target="_blank" rel="noopener noreferrer">/rss.xml ↗</a>
+              </li>
+              <li>
+                <span><strong>Varsayılan Sosyal Paylaşım Kartı (OG)</strong> — 1200×630 PNG</span>
+                <a href={url('/og/default.png')} target="_blank" rel="noopener noreferrer">/og/default.png ↗</a>
+              </li>
+            </ul>
+            <p class="admin-hint" style="margin-top:0.85rem;">
+              Google Search Console doğrulaması için GitHub Repo → Settings → Variables → Actions altına
+              <code>PUBLIC_GOOGLE_SITE_VERIFICATION</code> (ve Bing için <code>PUBLIC_BING_SITE_VERIFICATION</code>) eklemeniz yeterlidir.
+            </p>
+          </div>
+
+          <div class="admin-card">
+            <div class="admin-card-head">
+              <h2>SEO İyileştirme Önerileri ({seoIssueCount} Rapor)</h2>
+            </div>
+            <div class="admin-table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Tarih</th>
+                    <th>Rapor</th>
+                    <th>Bulgular</th>
+                    <th>İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="seo-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Rapor Markdown Düzenleyici Modal -->
+  <dialog id="post-editor-dialog" class="admin-dialog" closedby="any" aria-labelledby="post-editor-title">
+    <div class="admin-dialog-head">
+      <h1 id="post-editor-title">Raporu Düzenle</h1>
+      <button type="button" class="admin-btn admin-btn-sm" id="post-editor-close" aria-label="Kapat">✕</button>
+    </div>
+    <form id="post-editor-form" class="admin-dialog-body">
+      <div class="admin-field">
+        <label for="editor-path">Dosya Yolu</label>
+        <input class="admin-input" id="editor-path" readonly />
+      </div>
+      <div class="admin-field">
+        <label for="editor-content">Markdown İçeriği (Frontmatter + Gövde)</label>
+        <textarea class="admin-textarea" id="editor-content" rows="18" required autofocus></textarea>
+      </div>
+      <div class="admin-field">
+        <label for="editor-message">Commit Mesajı</label>
+        <input class="admin-input" id="editor-message" required />
+      </div>
+      <div class="admin-dialog-foot" style="padding:0.75rem 0 0;background:none;border-top:1px solid var(--border);">
+        <button type="button" class="admin-btn" id="post-editor-cancel">Vazgeç</button>
+        <button type="submit" class="admin-btn admin-btn-primary" id="post-editor-save">GitHub'a Kaydet (Commit)</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Sözlük Terimi Modal -->
+  <dialog id="term-editor-dialog" class="admin-dialog" closedby="any" aria-labelledby="term-editor-title">
+    <div class="admin-dialog-head">
+      <h1 id="term-editor-title">Sözlük Terimi</h1>
+      <button type="button" class="admin-btn admin-btn-sm" id="term-editor-close" aria-label="Kapat">✕</button>
+    </div>
+    <form id="term-editor-form" class="admin-dialog-body">
+      <div class="admin-field-grid">
+        <div class="admin-field">
+          <label for="term-name">Terim Adı</label>
+          <input class="admin-input" id="term-name" required autofocus placeholder="Örn: Model Context Protocol" />
+        </div>
+        <div class="admin-field">
+          <label for="term-id">Slug (ID)</label>
+          <input class="admin-input" id="term-id" required placeholder="model-context-protocol" />
+        </div>
+      </div>
+      <div class="admin-field">
+        <label for="term-aliases">Eş Anlamlılar (virgülle ayırın)</label>
+        <input class="admin-input" id="term-aliases" placeholder="MCP, Model Bağlam Protokolü" />
+      </div>
+      <div class="admin-field">
+        <label for="term-summary">Kısa Açıklama</label>
+        <textarea class="admin-textarea" id="term-summary" rows="4" required style="font-family:inherit;"></textarea>
+      </div>
+      <div class="admin-dialog-foot" style="padding:0.75rem 0 0;background:none;border-top:1px solid var(--border);">
+        <button type="button" class="admin-btn" id="term-editor-cancel">Vazgeç</button>
+        <button type="submit" class="admin-btn admin-btn-primary" id="term-editor-save">Sözlüğü Güncelle</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Silme Onay Modalı -->
+  <dialog id="confirm-dialog" class="admin-dialog" style="width:min(480px, calc(100vw - 1.5rem));" aria-labelledby="confirm-title">
+    <div class="admin-dialog-head">
+      <h1 id="confirm-title">Silme Onayı</h1>
+    </div>
+    <div class="admin-dialog-body">
+      <p id="confirm-desc" style="margin:0;"></p>
+    </div>
+    <form method="dialog" class="admin-dialog-foot">
+      <button class="admin-btn" value="cancel" autofocus>Vazgeç</button>
+      <button class="admin-btn admin-btn-danger" value="confirm">Kalıcı Olarak Sil</button>
+    </form>
+  </dialog>
+
+  <script id="admin-bootstrap" type="application/json" set:html={JSON.stringify(bootstrap)}></script>
+
+  <script is:inline>
+    (function () {
+      const bootEl = document.getElementById('admin-bootstrap');
+      if (!bootEl) return;
+      const boot = JSON.parse(bootEl.textContent || '{}');
+
+      const STORAGE_KEY = 'istihbarat:admin:gh';
+      const state = {
+        owner: boot.repo.owner,
+        repo: boot.repo.name,
+        branch: boot.repo.branch,
+        workflow: boot.repo.workflow,
+        token: '',
+        user: null,
+        posts: Array.isArray(boot.posts) ? boot.posts.slice() : [],
+        glossary: Array.isArray(boot.glossary) ? boot.glossary.slice() : [],
+        glossarySha: null,
+        editingPost: null,
+        editingTermIndex: -1,
+      };
+
+      // UTF-8 güvenli Base64 yardımcıları
+      const toBase64 = (str) => {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin);
+      };
+      const fromBase64 = (b64) => {
+        const bin = atob(b64.replace(/\s/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      };
+
+      const slugify = (val) =>
+        String(val || '')
+          .toLowerCase()
+          .replace(/ğ/g, 'g')
+          .replace(/ü/g, 'u')
+          .replace(/ş/g, 's')
+          .replace(/ı/g, 'i')
+          .replace(/ö/g, 'o')
+          .replace(/ç/g, 'c')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+
+      const toastEl = document.getElementById('admin-toast');
+      let toastTimer = null;
+      const showToast = (msg, kind = 'ok') => {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.className = 'admin-toast ' + (kind === 'err' ? 'is-err' : 'is-ok');
+        toastEl.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { toastEl.hidden = true; }, 5000);
+      };
+
+      const ghFetch = async (path, options = {}) => {
+        if (!state.token) throw new Error('GitHub token girilmemiş.');
+        const res = await fetch(`https://api.github.com${path}`, {
+          ...options,
+          headers: {
+            Accept: 'application/vnd.github+json',
+            Authorization: `Bearer ${state.token}`,
+            'X-GitHub-Api-Version': '2022-11-28',
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...(options.headers || {}),
+          },
+        });
+        if (res.status === 204) return null;
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.message || `GitHub API hatası (${res.status})`);
+        }
+        return data;
+      };
+
+      const encodePath = (p) => p.split('/').map(encodeURIComponent).join('/');
+
+      // Modern Web Guidance: closedby="any" desteği olmayan tarayıcılar için light-dismiss fallback
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e, dialog) => {
+          const r = dialog.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        document.querySelectorAll('dialog[closedby="any"]').forEach((dialog) => {
+          let pressedOutside = false;
+          dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+          dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+        });
+      }
+
+      // Onay diyaloğu yardımcısı
+      const confirmDialog = document.getElementById('confirm-dialog');
+      const confirmDesc = document.getElementById('confirm-desc');
+      const askConfirm = (message) =>
+        new Promise((resolve) => {
+          if (!confirmDialog || !confirmDesc) return resolve(false);
+          confirmDesc.textContent = message;
+          const onClose = () => {
+            const val = confirmDialog.returnValue;
+            confirmDialog.returnValue = '';
+            resolve(val === 'confirm');
+          };
+          confirmDialog.addEventListener('close', onClose, { once: true });
+          confirmDialog.showModal();
+        });
+
+      // Sekme yönetimi (aria-selected, klavye okları, beforematch)
+      const tabs = Array.from(document.querySelectorAll('.admin-tab[role="tab"]'));
+      const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+      const selectTab = (targetTab, shouldFocus = false) => {
+        tabs.forEach((tab) => {
+          const active = tab === targetTab;
+          tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          tab.tabIndex = active ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+          const active = panel.getAttribute('aria-labelledby') === targetTab.id;
+          if (active) {
+            panel.removeAttribute('hidden');
+          } else {
+            panel.setAttribute('hidden', 'until-found');
+          }
+        });
+        if (shouldFocus) targetTab.focus();
+        targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      };
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => selectTab(tab));
+        tab.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            selectTab(tabs[(index + 1) % tabs.length], true);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            selectTab(tabs[(index - 1 + tabs.length) % tabs.length], true);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            selectTab(tabs[0], true);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            selectTab(tabs[tabs.length - 1], true);
+          }
+        });
+      });
+
+      panels.forEach((panel) => {
+        panel.addEventListener('beforematch', () => {
+          const ownerTab = document.getElementById(panel.getAttribute('aria-labelledby') || '');
+          if (ownerTab) selectTab(ownerTab);
+        });
+      });
+
+      // Yetki durumu arayüz senkronizasyonu
+      const authBadge = document.getElementById('auth-badge');
+      const authBadgeText = document.getElementById('auth-badge-text');
+      const authSummaryNote = document.getElementById('auth-summary-note');
+      const authDetails = document.getElementById('auth-details');
+      const btnDisconnect = document.getElementById('btn-disconnect');
+
+      const updateAuthUI = () => {
+        const connected = Boolean(state.token && state.user);
+        if (authBadge) authBadge.classList.toggle('is-connected', connected);
+        if (authBadgeText) {
+          authBadgeText.textContent = connected
+            ? `Bağlı: @${state.user.login} (${state.owner}/${state.repo})`
+            : 'Salt okunur (Bağlı değil)';
+        }
+        if (authSummaryNote) {
+          authSummaryNote.textContent = connected
+            ? 'Bağlantı aktif — düzenleme ve yayın tetikleme açık'
+            : 'Düzenleme ve yayın tetikleme için token girin';
+        }
+        if (btnDisconnect) btnDisconnect.hidden = !state.token;
+        document.querySelectorAll('[data-requires-auth]').forEach((el) => {
+          el.disabled = !connected;
+        });
+        renderPostsTable();
+        renderGlossaryTable();
+        renderSeoTable();
+      };
+
+      const saveConfig = (remember) => {
+        const payload = JSON.stringify({
+          owner: state.owner,
+          repo: state.repo,
+          branch: state.branch,
+          token: state.token,
+          remember,
+        });
+        try {
+          sessionStorage.setItem(STORAGE_KEY, payload);
+          if (remember) localStorage.setItem(STORAGE_KEY, payload);
+          else localStorage.removeItem(STORAGE_KEY);
+        } catch {}
+      };
+
+      const loadSavedConfig = () => {
+        try {
+          const raw = sessionStorage.getItem(STORAGE_KEY) || localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch {
+          return null;
+        }
+      };
+
+      const clearConfig = () => {
+        try {
+          sessionStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {}
+        state.token = '';
+        state.user = null;
+        const tokenInput = document.getElementById('gh-token');
+        if (tokenInput) tokenInput.value = '';
+        updateAuthUI();
+        showToast('GitHub token tarayıcıdan temizlendi.');
+      };
+
+      // Workflow çalıştırmalarını yükle
+      const runsTbody = document.getElementById('runs-tbody');
+      const loadWorkflowRuns = async () => {
+        if (!runsTbody || !state.token) return;
+        runsTbody.innerHTML = '<tr><td colspan="5" class="admin-hint">Çalıştırmalar yükleniyor…</td></tr>';
+        try {
+          const data = await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/actions/workflows/${encodeURIComponent(state.workflow)}/runs?per_page=8`
+          );
+          const runs = data.workflow_runs || [];
+          runsTbody.textContent = '';
+          if (!runs.length) {
+            runsTbody.innerHTML = '<tr><td colspan="5" class="admin-hint">Henüz kayıtlı çalıştırma bulunamadı.</td></tr>';
+            return;
+          }
+          runs.forEach((run) => {
+            const tr = document.createElement('tr');
+            const tdStatus = document.createElement('td');
+            const pill = document.createElement('span');
+            const conclusion = run.conclusion || run.status;
+            pill.className =
+              'admin-pill ' +
+              (conclusion === 'success'
+                ? 'admin-pill-ok'
+                : conclusion === 'failure' || conclusion === 'cancelled'
+                  ? 'admin-pill-err'
+                  : 'admin-pill-warn');
+            pill.textContent = conclusion;
+            tdStatus.appendChild(pill);
+
+            const tdEvent = document.createElement('td');
+            tdEvent.textContent = run.event || '-';
+
+            const tdStart = document.createElement('td');
+            tdStart.textContent = run.created_at
+              ? new Date(run.created_at).toLocaleString('tr-TR')
+              : '-';
+
+            const tdDur = document.createElement('td');
+            if (run.run_started_at && run.updated_at) {
+              const sec = Math.max(0, Math.round((new Date(run.updated_at) - new Date(run.run_started_at)) / 1000));
+              tdDur.textContent = `${Math.floor(sec / 60)}dk ${sec % 60}sn`;
+            } else {
+              tdDur.textContent = '-';
+            }
+
+            const tdLink = document.createElement('td');
+            const a = document.createElement('a');
+            a.href = run.html_url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `Log #${run.run_number} ↗`;
+            tdLink.appendChild(a);
+
+            tr.append(tdStatus, tdEvent, tdStart, tdDur, tdLink);
+            runsTbody.appendChild(tr);
+          });
+        } catch (err) {
+          runsTbody.innerHTML = '';
+          const tr = document.createElement('tr');
+          const td = document.createElement('td');
+          td.colSpan = 5;
+          td.className = 'admin-hint';
+          td.textContent = `Yüklenemedi: ${err.message}`;
+          tr.appendChild(td);
+          runsTbody.appendChild(tr);
+        }
+      };
+
+      const triggerDeploy = async () => {
+        const btn = document.getElementById('btn-dispatch');
+        if (btn) btn.disabled = true;
+        try {
+          await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/actions/workflows/${encodeURIComponent(state.workflow)}/dispatches`,
+            {
+              method: 'POST',
+              body: JSON.stringify({ ref: state.branch }),
+            }
+          );
+          showToast('Yayın hattı tetiklendi! Birkaç saniye içinde listede görünecektir.');
+          setTimeout(loadWorkflowRuns, 3000);
+        } catch (err) {
+          showToast(`Yayın tetiklenemedi: ${err.message}`, 'err');
+        } finally {
+          if (btn) btn.disabled = !state.user;
+        }
+      };
+
+      // Raporlar tablosu
+      const postsTbody = document.getElementById('posts-tbody');
+      const postsCountLabel = document.getElementById('posts-count-label');
+      const postsSearch = document.getElementById('posts-search');
+      const postsTypeFilter = document.getElementById('posts-type-filter');
+      const postsFlagFilter = document.getElementById('posts-flag-filter');
+
+      const renderPostsTable = () => {
+        if (!postsTbody) return;
+        const q = (postsSearch?.value || '').trim().toLowerCase();
+        const typeVal = postsTypeFilter?.value || 'all';
+        const flagVal = postsFlagFilter?.value || 'all';
+        const connected = Boolean(state.token && state.user);
+
+        const filtered = state.posts.filter((p) => {
+          if (typeVal !== 'all' && p.type !== typeVal) return false;
+          if (flagVal === 'no-audio' && p.hasAudio) return false;
+          if (flagVal === 'seo-warn' && p.seoIssues.length === 0) return false;
+          if (flagVal === 'private' && !p.hasPrivateSection) return false;
+          if (q && !`${p.title} ${p.id} ${p.date}`.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        if (postsCountLabel) postsCountLabel.textContent = `${filtered.length} / ${state.posts.length} rapor listeleniyor`;
+        postsTbody.textContent = '';
+
+        if (!filtered.length) {
+          postsTbody.innerHTML = '<tr><td colspan="7" class="admin-hint">Filtreye uyan rapor yok.</td></tr>';
+          return;
+        }
+
+        filtered.forEach((post) => {
+          const tr = document.createElement('tr');
+
+          const tdDate = document.createElement('td');
+          tdDate.style.whiteSpace = 'nowrap';
+          tdDate.textContent = post.date;
+
+          const tdType = document.createElement('td');
+          const typePill = document.createElement('span');
+          typePill.className = 'admin-pill';
+          typePill.textContent = post.typeLabel;
+          tdType.appendChild(typePill);
+
+          const tdTitle = document.createElement('td');
+          const link = document.createElement('a');
+          link.href = post.postUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = post.title;
+          tdTitle.appendChild(link);
+
+          const tdWords = document.createElement('td');
+          tdWords.textContent = post.words.toLocaleString('tr-TR');
+
+          const tdAudio = document.createElement('td');
+          const audioPill = document.createElement('span');
+          audioPill.className = 'admin-pill ' + (post.hasAudio ? 'admin-pill-ok' : 'admin-pill-warn');
+          audioPill.textContent = post.hasAudio ? 'Var' : 'Yok';
+          tdAudio.appendChild(audioPill);
+
+          const tdSeo = document.createElement('td');
+          const seoPill = document.createElement('span');
+          seoPill.className = 'admin-pill ' + (post.seoIssues.length ? 'admin-pill-warn' : 'admin-pill-ok');
+          seoPill.textContent = post.seoIssues.length ? `${post.seoIssues.length} uyarı` : 'Tamam';
+          if (post.seoIssues.length) seoPill.title = post.seoIssues.join(', ');
+          tdSeo.appendChild(seoPill);
+
+          const tdAct = document.createElement('td');
+          tdAct.style.whiteSpace = 'nowrap';
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'admin-btn admin-btn-sm';
+          editBtn.textContent = 'Düzenle';
+          editBtn.disabled = !connected;
+          editBtn.addEventListener('click', () => openPostEditor(post));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-btn admin-btn-sm admin-btn-danger';
+          delBtn.style.marginLeft = '0.35rem';
+          delBtn.textContent = 'Sil';
+          delBtn.disabled = !connected;
+          delBtn.addEventListener('click', () => deletePost(post));
+
+          tdAct.append(editBtn, delBtn);
+          tr.append(tdDate, tdType, tdTitle, tdWords, tdAudio, tdSeo, tdAct);
+          postsTbody.appendChild(tr);
+        });
+      };
+
+      // Rapor düzenleyici diyaloğu
+      const postDialog = document.getElementById('post-editor-dialog');
+      const editorPath = document.getElementById('editor-path');
+      const editorContent = document.getElementById('editor-content');
+      const editorMessage = document.getElementById('editor-message');
+
+      const openPostEditor = async (post) => {
+        if (!postDialog || !state.token) return;
+        try {
+          const data = await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/${encodePath(post.filePath)}?ref=${encodeURIComponent(state.branch)}`
+          );
+          state.editingPost = { post, sha: data.sha };
+          if (editorPath) editorPath.value = post.filePath;
+          if (editorContent) editorContent.value = fromBase64(data.content || '');
+          if (editorMessage) editorMessage.value = `content: güncelle ${post.id}`;
+          postDialog.showModal();
+        } catch (err) {
+          showToast(`Dosya GitHub'dan okunamadı: ${err.message}`, 'err');
+        }
+      };
+
+      const postEditorForm = document.getElementById('post-editor-form');
+      if (postEditorForm) {
+        postEditorForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!state.editingPost) return;
+          const saveBtn = document.getElementById('post-editor-save');
+          if (saveBtn) saveBtn.disabled = true;
+          try {
+            const { post, sha } = state.editingPost;
+            await ghFetch(
+              `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/${encodePath(post.filePath)}`,
+              {
+                method: 'PUT',
+                body: JSON.stringify({
+                  message: editorMessage.value.trim() || `content: güncelle ${post.id}`,
+                  content: toBase64(editorContent.value),
+                  sha,
+                  branch: state.branch,
+                }),
+              }
+            );
+            postDialog.close();
+            showToast(`"${post.title}" GitHub'a kaydedildi. Yayın hattı otomatik çalışacaktır.`);
+            setTimeout(loadWorkflowRuns, 3000);
+          } catch (err) {
+            showToast(`Kaydedilemedi: ${err.message}`, 'err');
+          } finally {
+            if (saveBtn) saveBtn.disabled = false;
+          }
+        });
+      }
+
+      document.getElementById('post-editor-close')?.addEventListener('click', () => postDialog?.close());
+      document.getElementById('post-editor-cancel')?.addEventListener('click', () => postDialog?.close());
+
+      const deletePost = async (post) => {
+        const ok = await askConfirm(
+          `"${post.title}" (${post.filePath}) dosyasını GitHub deposundan kalıcı olarak silmek istiyor musunuz? Not: Drive senkronizasyonu aktifse dosyayı Drive'dan da kaldırmanız gerekir.`
+        );
+        if (!ok) return;
+        try {
+          const meta = await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/${encodePath(post.filePath)}?ref=${encodeURIComponent(state.branch)}`
+          );
+          await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/${encodePath(post.filePath)}`,
+            {
+              method: 'DELETE',
+              body: JSON.stringify({
+                message: `content: sil ${post.id}`,
+                sha: meta.sha,
+                branch: state.branch,
+              }),
+            }
+          );
+          state.posts = state.posts.filter((p) => p.id !== post.id);
+          renderPostsTable();
+          renderSeoTable();
+          showToast(`"${post.title}" depodan silindi.`);
+        } catch (err) {
+          showToast(`Silinemedi: ${err.message}`, 'err');
+        }
+      };
+
+      // Sözlük yönetimi
+      const glossaryTbody = document.getElementById('glossary-tbody');
+      const glossarySearch = document.getElementById('glossary-search');
+      const kpiGlossary = document.getElementById('kpi-glossary');
+
+      const loadLiveGlossary = async () => {
+        if (!state.token) return;
+        try {
+          const data = await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/src/data/glossary.json?ref=${encodeURIComponent(state.branch)}`
+          );
+          state.glossarySha = data.sha;
+          state.glossary = JSON.parse(fromBase64(data.content || '[]'));
+          if (kpiGlossary) kpiGlossary.textContent = String(state.glossary.length);
+          renderGlossaryTable();
+        } catch (err) {
+          showToast(`Sözlük GitHub'dan okunamadı: ${err.message}`, 'err');
+        }
+      };
+
+      const saveGlossaryToGitHub = async (commitMessage) => {
+        if (!state.glossarySha) {
+          const meta = await ghFetch(
+            `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/src/data/glossary.json?ref=${encodeURIComponent(state.branch)}`
+          );
+          state.glossarySha = meta.sha;
+        }
+        const sorted = state.glossary.slice().sort((a, b) => a.term.localeCompare(b.term, 'tr'));
+        const content = JSON.stringify(sorted, null, 2) + '\n';
+        const res = await ghFetch(
+          `/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}/contents/src/data/glossary.json`,
+          {
+            method: 'PUT',
+            body: JSON.stringify({
+              message: commitMessage,
+              content: toBase64(content),
+              sha: state.glossarySha,
+              branch: state.branch,
+            }),
+          }
+        );
+        state.glossary = sorted;
+        state.glossarySha = res?.content?.sha || state.glossarySha;
+        if (kpiGlossary) kpiGlossary.textContent = String(state.glossary.length);
+        renderGlossaryTable();
+      };
+
+      const renderGlossaryTable = () => {
+        if (!glossaryTbody) return;
+        const q = (glossarySearch?.value || '').trim().toLowerCase();
+        const connected = Boolean(state.token && state.user);
+
+        const filtered = state.glossary
+          .map((item, index) => ({ item, index }))
+          .filter(({ item }) => {
+            if (!q) return true;
+            const hay = `${item.term} ${(item.aliases || []).join(' ')} ${item.summary}`.toLowerCase();
+            return hay.includes(q);
+          });
+
+        glossaryTbody.textContent = '';
+        if (!filtered.length) {
+          glossaryTbody.innerHTML = '<tr><td colspan="4" class="admin-hint">Eşleşen terim yok.</td></tr>';
+          return;
+        }
+
+        filtered.forEach(({ item, index }) => {
+          const tr = document.createElement('tr');
+
+          const tdTerm = document.createElement('td');
+          const strong = document.createElement('strong');
+          strong.textContent = item.term;
+          const sub = document.createElement('div');
+          sub.className = 'admin-hint';
+          sub.textContent = item.id;
+          tdTerm.append(strong, sub);
+
+          const tdAliases = document.createElement('td');
+          tdAliases.textContent = (item.aliases || []).join(', ') || '—';
+
+          const tdSummary = document.createElement('td');
+          tdSummary.textContent = item.summary;
+
+          const tdAct = document.createElement('td');
+          tdAct.style.whiteSpace = 'nowrap';
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'admin-btn admin-btn-sm';
+          editBtn.textContent = 'Düzenle';
+          editBtn.disabled = !connected;
+          editBtn.addEventListener('click', () => openTermEditor(index));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-btn admin-btn-sm admin-btn-danger';
+          delBtn.style.marginLeft = '0.35rem';
+          delBtn.textContent = 'Sil';
+          delBtn.disabled = !connected;
+          delBtn.addEventListener('click', async () => {
+            const ok = await askConfirm(`"${item.term}" terimini sözlükten silmek istiyor musunuz?`);
+            if (!ok) return;
+            try {
+              state.glossary.splice(index, 1);
+              await saveGlossaryToGitHub(`glossary: sil ${item.term}`);
+              showToast(`"${item.term}" sözlükten silindi.`);
+            } catch (err) {
+              showToast(`Sözlük güncellenemedi: ${err.message}`, 'err');
+            }
+          });
+
+          tdAct.append(editBtn, delBtn);
+          tr.append(tdTerm, tdAliases, tdSummary, tdAct);
+          glossaryTbody.appendChild(tr);
+        });
+      };
+
+      const termDialog = document.getElementById('term-editor-dialog');
+      const termTitle = document.getElementById('term-editor-title');
+      const termName = document.getElementById('term-name');
+      const termId = document.getElementById('term-id');
+      const termAliases = document.getElementById('term-aliases');
+      const termSummary = document.getElementById('term-summary');
+
+      const openTermEditor = (index) => {
+        state.editingTermIndex = index;
+        if (index >= 0 && state.glossary[index]) {
+          const t = state.glossary[index];
+          if (termTitle) termTitle.textContent = 'Terimi Düzenle';
+          termName.value = t.term || '';
+          termId.value = t.id || '';
+          termAliases.value = (t.aliases || []).join(', ');
+          termSummary.value = t.summary || '';
+        } else {
+          if (termTitle) termTitle.textContent = 'Yeni Sözlük Terimi';
+          termName.value = '';
+          termId.value = '';
+          termAliases.value = '';
+          termSummary.value = '';
+        }
+        termDialog?.showModal();
+      };
+
+      termName?.addEventListener('input', () => {
+        if (state.editingTermIndex === -1) {
+          termId.value = slugify(termName.value);
+        }
+      });
+
+      document.getElementById('term-editor-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const saveBtn = document.getElementById('term-editor-save');
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          const entry = {
+            id: slugify(termId.value || termName.value),
+            term: termName.value.trim(),
+            aliases: termAliases.value
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+            summary: termSummary.value.trim(),
+          };
+          if (state.editingTermIndex >= 0) {
+            state.glossary[state.editingTermIndex] = entry;
+          } else {
+            state.glossary.push(entry);
+          }
+          await saveGlossaryToGitHub(
+            state.editingTermIndex >= 0 ? `glossary: güncelle ${entry.term}` : `glossary: ekle ${entry.term}`
+          );
+          termDialog?.close();
+          showToast(`"${entry.term}" sözlüğe kaydedildi.`);
+        } catch (err) {
+          showToast(`Sözlük kaydedilemedi: ${err.message}`, 'err');
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      });
+
+      document.getElementById('term-editor-close')?.addEventListener('click', () => termDialog?.close());
+      document.getElementById('term-editor-cancel')?.addEventListener('click', () => termDialog?.close());
+
+      // SEO Denetim Tablosu
+      const seoTbody = document.getElementById('seo-tbody');
+      const renderSeoTable = () => {
+        if (!seoTbody) return;
+        const flagged = state.posts.filter((p) => p.seoIssues.length > 0);
+        const connected = Boolean(state.token && state.user);
+        seoTbody.textContent = '';
+
+        if (!flagged.length) {
+          seoTbody.innerHTML = '<tr><td colspan="4" class="admin-hint">Tüm raporların SEO meta verileri sağlıklı görünüyor!</td></tr>';
+          return;
+        }
+
+        flagged.forEach((post) => {
+          const tr = document.createElement('tr');
+
+          const tdDate = document.createElement('td');
+          tdDate.style.whiteSpace = 'nowrap';
+          tdDate.textContent = post.date;
+
+          const tdTitle = document.createElement('td');
+          const a = document.createElement('a');
+          a.href = post.postUrl;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = post.title;
+          tdTitle.appendChild(a);
+
+          const tdIssues = document.createElement('td');
+          post.seoIssues.forEach((issue) => {
+            const span = document.createElement('span');
+            span.className = 'admin-pill admin-pill-warn';
+            span.style.marginRight = '0.35rem';
+            span.textContent = issue;
+            tdIssues.appendChild(span);
+          });
+
+          const tdAct = document.createElement('td');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'admin-btn admin-btn-sm';
+          btn.textContent = 'Düzenle';
+          btn.disabled = !connected;
+          btn.addEventListener('click', () => openPostEditor(post));
+          tdAct.appendChild(btn);
+
+          tr.append(tdDate, tdTitle, tdIssues, tdAct);
+          seoTbody.appendChild(tr);
+        });
+      };
+
+      // Bağlantı doğrulama
+      const connect = async (remember) => {
+        const connectBtn = document.getElementById('btn-connect');
+        if (connectBtn) connectBtn.disabled = true;
+        try {
+          const user = await ghFetch('/user');
+          await ghFetch(`/repos/${encodeURIComponent(state.owner)}/${encodeURIComponent(state.repo)}`);
+          state.user = user;
+          saveConfig(remember);
+          if (authDetails) authDetails.open = false;
+          updateAuthUI();
+          showToast(`GitHub bağlantısı doğrulandı (@${user.login}).`);
+          loadWorkflowRuns();
+          loadLiveGlossary();
+        } catch (err) {
+          state.user = null;
+          updateAuthUI();
+          showToast(`Bağlantı başarısız: ${err.message}`, 'err');
+        } finally {
+          if (connectBtn) connectBtn.disabled = false;
+        }
+      };
+
+      document.getElementById('auth-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.owner = document.getElementById('gh-owner').value.trim();
+        state.repo = document.getElementById('gh-repo').value.trim();
+        state.branch = document.getElementById('gh-branch').value.trim() || 'main';
+        state.token = document.getElementById('gh-token').value.trim();
+        const remember = document.getElementById('gh-remember').checked;
+        if (!state.token) {
+          showToast('Lütfen bir GitHub Personal Access Token girin.', 'err');
+          return;
+        }
+        connect(remember);
+      });
+
+      btnDisconnect?.addEventListener('click', clearConfig);
+      document.getElementById('btn-dispatch')?.addEventListener('click', triggerDeploy);
+      document.getElementById('btn-refresh-runs')?.addEventListener('click', loadWorkflowRuns);
+      document.getElementById('btn-add-term')?.addEventListener('click', () => openTermEditor(-1));
+      document.getElementById('btn-reload-glossary')?.addEventListener('click', loadLiveGlossary);
+
+      postsSearch?.addEventListener('input', renderPostsTable);
+      postsTypeFilter?.addEventListener('change', renderPostsTable);
+      postsFlagFilter?.addEventListener('change', renderPostsTable);
+      glossarySearch?.addEventListener('input', renderGlossaryTable);
+
+      // İlk yükleme
+      const saved = loadSavedConfig();
+      if (saved && saved.token) {
+        state.owner = saved.owner || state.owner;
+        state.repo = saved.repo || state.repo;
+        state.branch = saved.branch || state.branch;
+        state.token = saved.token;
+        document.getElementById('gh-owner').value = state.owner;
+        document.getElementById('gh-repo').value = state.repo;
+        document.getElementById('gh-branch').value = state.branch;
+        document.getElementById('gh-token').value = state.token;
+        document.getElementById('gh-remember').checked = Boolean(saved.remember);
+        connect(Boolean(saved.remember));
+      } else {
+        updateAuthUI();
+      }
+    })();
+  </script>
+</Base>
